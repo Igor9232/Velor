@@ -1,11 +1,11 @@
 THIRD-PARTY SOFTWARE NOTICES FOR VELOR
 ======================================
 
-Velor is proprietary software, licensed under the Velor End User License
-Agreement (EULA.txt). It includes the open-source software listed below.
-Each component remains the property of its authors and is used under its
-own license, whose full text is reproduced in this file; nothing in the
-Velor EULA limits the rights these licenses give you.
+Velor is free software under the GNU Affero General Public License 3.0
+(LICENSE.txt). It includes the open-source software listed below. Each
+component remains the property of its authors and is used under its own
+license, whose full text is reproduced in this file; nothing in Velor's
+license limits the rights these licenses give you.
 
 A package that ships no license file is listed under the standard text of
 the license it declares, marked "(standard license text; package ships
