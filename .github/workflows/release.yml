@@ -33,7 +33,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4.2.2 # pin to a commit SHA before first use
+      - uses: actions/checkout@v7.0.1 # pin to a commit SHA before first use
         with:
           persist-credentials: false
           ref: ${{ github.event.inputs.tag || github.ref }}
