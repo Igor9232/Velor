@@ -139,7 +139,7 @@ jobs:
         shell: pwsh
         run: Remove-Item '${{ steps.cert.outputs.pfx }}' -Force -ErrorAction SilentlyContinue
 
-      - uses: actions/upload-artifact@v4.6.2 # pin to a commit SHA before first use
+      - uses: actions/upload-artifact@v7.0.2 # pin to a commit SHA before first use
         with:
           name: release-${{ steps.version.outputs.version }}
           path: dist/release/
