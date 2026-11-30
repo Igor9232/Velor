@@ -15,7 +15,7 @@ log.workspace = true
 rustc-hash = "2"
 # Output preview: RGB to CMYK through the output intent profile (the same
 # version hayro-interpret uses, so it is built once).
-moxcms = { version = "0.8.1", features = ["options"] }
+moxcms = { version = "0.9.2", features = ["options"] }
 # Regular-expression search in page text (already in the lock file through env_logger).
 regex = "1.13"
 # CPU fallback rasterizer (same version/features hayro uses, so it is built once).
