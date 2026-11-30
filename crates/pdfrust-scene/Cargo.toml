@@ -19,7 +19,7 @@ moxcms = { version = "0.8.1", features = ["options"] }
 # Regular-expression search in page text (already in the lock file through env_logger).
 regex = "1.13"
 # CPU fallback rasterizer (same version/features hayro uses, so it is built once).
-vello_cpu = { version = "0.3.0", default-features = false, features = ["std", "png", "u8_pipeline"] }
+vello_cpu = { version = "0.4.0", default-features = false, features = ["std", "png", "u8_pipeline"] }
 
 # statvfs / posix_fallocate for the mapped pixel buffers (`pixels.rs`); already
 # in the build through memmap2, so nothing new is compiled.
