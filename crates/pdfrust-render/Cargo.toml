@@ -1,0 +1,22 @@
+[package]
+name = "pdfrust-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pdfrust-core.workspace = true
+vello.workspace = true
+bytemuck.workspace = true
+crossbeam-channel.workspace = true
+parking_lot.workspace = true
+rayon.workspace = true
+pollster.workspace = true
+thiserror.workspace = true
+log.workspace = true
+png.workspace = true
+
+[dev-dependencies]
+env_logger.workspace = true
+# Only for the integration test against the real corpus in testdata/.
+pdfrust-scene.workspace = true

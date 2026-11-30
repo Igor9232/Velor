@@ -1,0 +1,167 @@
+# Release: on a version tag (v1.2.3), build the Windows release, package
+# it (portable ZIP, per-user and per-machine MSI, MSIX), sign everything
+# when a certificate is configured, write SHA-256 checksums and an SBOM, and
+# create a DRAFT GitHub release. Nothing is published automatically: a
+# maintainer reviews the draft and presses "Publish" (docs/release/RELEASING.md).
+#
+# Signing (optional; skipped with a notice when not configured). Either:
+#   secrets.SIGN_CERT_PFX_BASE64 + secrets.SIGN_CERT_PASSWORD  (a .pfx file)
+# or Azure Trusted Signing:
+#   vars.AZURE_TS_ENDPOINT, vars.AZURE_TS_ACCOUNT, vars.AZURE_TS_PROFILE,
+#   secrets.AZURE_TENANT_ID, secrets.AZURE_CLIENT_ID, secrets.AZURE_CLIENT_SECRET
+# Update manifest signing (optional): secrets.UPDATE_SIGNING_KEY_PEM
+# (ECDSA P-256 private key, PKCS #8 PEM; see docs/release/updates.md).
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)build, e.g. v0.2.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and package (Windows x64)
+    runs-on: windows-2022
+    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4.2.2 # pin to a commit SHA before first use
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Version from tag must match Cargo.toml
+        id: version
+        shell: pwsh
+        run: |
+          $tag = '${{ github.event.inputs.tag || github.ref_name }}'
+          $v = $tag.TrimStart('v')
+          $cargo = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ($cargo -ne $v) { throw "Tag $tag does not match workspace version $cargo (Cargo.toml)" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Tests
+        run: cargo test --workspace
+
+      - name: Mutation tests (fuzz smoke)
+        shell: pwsh
+        run: |
+          foreach ($t in @('pdfrust-scene --test fuzz_syntax --test fuzz_scene', 'pdfrust-sign --test fuzz_sign', 'pdfrust-edit --test fuzz_edit', 'pdfrust-annot --test fuzz_annot')) {
+            Invoke-Expression "cargo test -p $t"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
+      - name: Release build
+        shell: pwsh
+        run: ./build-windows.ps1
+
+      - name: Install WiX v5
+        run: dotnet tool install --global wix --version 5.0.2
+
+      - name: Write signing certificate
+        id: cert
+        if: ${{ env.HAS_PFX == 'true' }}
+        env:
+          HAS_PFX: ${{ secrets.SIGN_CERT_PFX_BASE64 != '' }}
+          PFX: ${{ secrets.SIGN_CERT_PFX_BASE64 }}
+        shell: pwsh
+        run: |
+          $path = Join-Path $env:RUNNER_TEMP 'sign.pfx'
+          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:PFX))
+          "pfx=$path" >> $env:GITHUB_OUTPUT
+
+      - name: Sign the executable
+        shell: pwsh
+        env:
+          PDFRUST_SIGN_PFX: ${{ steps.cert.outputs.pfx }}
+          PDFRUST_SIGN_PFX_PASSWORD: ${{ secrets.SIGN_CERT_PASSWORD }}
+          PDFRUST_TS_ENDPOINT: ${{ vars.AZURE_TS_ENDPOINT }}
+          PDFRUST_TS_ACCOUNT: ${{ vars.AZURE_TS_ACCOUNT }}
+          PDFRUST_TS_PROFILE: ${{ vars.AZURE_TS_PROFILE }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: ./scripts/sign.ps1 -Files dist/PDFRUST/pdfrust.exe
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          ./scripts/make-zip.ps1 -Version $v
+          ./scripts/make-msi.ps1 -Version $v -Scope perUser
+          ./scripts/make-msi.ps1 -Version $v -Scope perMachine
+          ./scripts/make-msix.ps1 -Version $v
+
+      - name: Sign the packages
+        shell: pwsh
+        env:
+          PDFRUST_SIGN_PFX: ${{ steps.cert.outputs.pfx }}
+          PDFRUST_SIGN_PFX_PASSWORD: ${{ secrets.SIGN_CERT_PASSWORD }}
+          PDFRUST_TS_ENDPOINT: ${{ vars.AZURE_TS_ENDPOINT }}
+          PDFRUST_TS_ACCOUNT: ${{ vars.AZURE_TS_ACCOUNT }}
+          PDFRUST_TS_PROFILE: ${{ vars.AZURE_TS_PROFILE }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: ./scripts/sign.ps1 -Files (Get-ChildItem dist/release -Include *.msi,*.msix -Recurse).FullName
+
+      - name: SBOM, symbols, checksums, update manifest
+        shell: pwsh
+        env:
+          UPDATE_KEY_PEM: ${{ secrets.UPDATE_SIGNING_KEY_PEM }}
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          ./scripts/make-sbom.ps1 -Out "dist/release/pdfrust-$v-sbom.cdx.json"
+          ./scripts/make-symbols.ps1 -Version $v
+          $keyArgs = @{}
+          if ($env:UPDATE_KEY_PEM) {
+            $k = Join-Path $env:RUNNER_TEMP 'update-key.pem'
+            Set-Content -Path $k -Value $env:UPDATE_KEY_PEM -NoNewline
+            $keyArgs = @{ KeyPem = $k }
+          }
+          $msi = "dist/release/PDFRUST-$v-x64-peruser.msi"
+          ./scripts/make-update-manifest.ps1 -Artifact $msi -Version $v -Channel stable `
+            -Url "https://github.com/${{ github.repository }}/releases/download/v$v/PDFRUST-$v-x64-peruser.msi" `
+            -NotesUrl "https://github.com/${{ github.repository }}/releases/tag/v$v" -OutDir dist/release @keyArgs
+          if ($keyArgs.KeyPem) { Remove-Item $keyArgs.KeyPem -Force }
+          ./scripts/checksums.ps1 -Dir dist/release
+
+      - name: Remove the certificate file
+        if: always() && steps.cert.outputs.pfx != ''
+        shell: pwsh
+        run: Remove-Item '${{ steps.cert.outputs.pfx }}' -Force -ErrorAction SilentlyContinue
+
+      - uses: actions/upload-artifact@v4.6.2 # pin to a commit SHA before first use
+        with:
+          name: release-${{ steps.version.outputs.version }}
+          path: dist/release/
+          if-no-files-found: error
+
+  draft:
+    name: Draft GitHub release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # create the draft release only
+    steps:
+      - uses: actions/download-artifact@v4.3.0 # pin to a commit SHA before first use
+        with:
+          name: release-${{ needs.build.outputs.version }}
+          path: release
+      - name: Create draft (never published here)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.build.outputs.version }}
+        run: |
+          gh release create "$TAG" release/* \
+            --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "PDFRUST ${TAG#v}" \
+            --notes "Draft. Checksums: SHA256SUMS.txt. Review per docs/release/RELEASING.md before publishing."

@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: PDFRUST.PDFRUST
+PackageVersion: "{{VERSION}}"
+PackageLocale: en-US
+Publisher: PDFRUST
+PackageName: PDFRUST
+License: AGPL-3.0-only
+LicenseUrl: https://github.com/Igor9232/Velor/blob/main/LICENSE
+ShortDescription: Fast GPU-accelerated PDF reader for Windows.
+Description: |-
+  PDFRUST is a PDF reader that renders pages on the GPU. It opens large
+  print and technical documents quickly, searches text, fills in forms,
+  adds comments, checks digital signatures and offers page tools (extract,
+  split, merge, rotate) without making network requests.
+Moniker: pdfrust
+Tags:
+  - pdf
+  - pdf-reader
+  - viewer
+  - gpu
+ReleaseNotesUrl: "{{RELEASE_NOTES_URL}}"
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

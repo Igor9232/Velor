@@ -1,0 +1,10 @@
+/target
+/out
+/vendor/*/target
+/vendor/*/Cargo.lock
+/work
+/dist
+
+# Remotion promo video (tools/promo-video): dependencies and render output
+/tools/promo-video/node_modules/
+/tools/promo-video/out/

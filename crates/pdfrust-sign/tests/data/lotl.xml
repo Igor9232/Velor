@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TrustServiceStatusList xmlns="http://uri.etsi.org/02231/v2#" xmlns:tslx="http://uri.etsi.org/02231/v2/additionaltypes#" Id="LOTL" TSLTag="http://uri.etsi.org/19612/TSLTag">
+ <SchemeInformation>
+  <TSLVersionIdentifier>5</TSLVersionIdentifier>
+  <TSLSequenceNumber>300</TSLSequenceNumber>
+  <TSLType>http://uri.etsi.org/TrstSvc/TrustedList/TSLType/EUlistofthelists</TSLType>
+  <SchemeTerritory>EU</SchemeTerritory>
+  <ListIssueDateTime>2026-11-02T00:00:00Z</ListIssueDateTime>
+  <NextUpdate><dateTime>2027-05-02T00:00:00Z</dateTime></NextUpdate>
+  <PointersToOtherTSL>
+   <OtherTSLPointer>
+    <ServiceDigitalIdentities><ServiceDigitalIdentity><DigitalId><X509Certificate>MIIC9jCCAd6gAwIBAgIIIvgcxPOK41wwDQYJKoZIhvcNAQELBQAwOzELMAkGA1UEBhMCSFIxLDAqBgNVBAMTI1BERlJVU1QgVGVzdCBIUiBUcnVzdGVkIExpc3QgU2lnbmVyMB4XDTI1MDEwMTAwMDAwMFoXDTMwMDEwMTAwMDAwMFowOzELMAkGA1UEBhMCSFIxLDAqBgNVBAMTI1BERlJVU1QgVGVzdCBIUiBUcnVzdGVkIExpc3QgU2lnbmVyMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0pLM+lU+kUUcv4kPZCb/Vo6wkra1buGr0zMA7p0wuvV6Wm1cukNoQUO6mhOtQzTDZd+TrpUSXSNC9QIa3+rkP547/a7KuzA2O53qkrWkcJn6cmb6yxH5m2NySkhCUlqkujWEUyeHRcwoDxif9VWhLeIr8tnf+bOSoXuOKeaWOSlOhkOE1YCROsXUDleytGFKFsH1Ok0BgU4XKE3+g4F6cNIYZambHrzKD0Nv9uW6P76Rd/8Q+I3c4G0fbiXzt1ruhZ8vjhwT4WjE+CE01bms3tdFlMeTosE56A0AmmN61jzmt/ZszAFhU7jjtMN6wNKcmrO/QI5vOcNLjtcoBF49SQIDAQABMA0GCSqGSIb3DQEBCwUAA4IBAQAUuX5C4Ba5aROpGGTm/SAm3RUt21hxsE8jYAzEUlzGttYjo8wRYVvra7m5KPippzfwm/zhHiidROHWA2sePpV/MwY4XmyxAuGAcav/Trx1Oh7rLvNb+7t23CRfxWT5qoNZCoqQAVN2lxp1pxT7oAJs/pHII5uKcTJRoqiIw1V5JuVP3IepqAfhAI4ayj/DJaoh2fwUduop/pFcEPRPgIJnOezwESQEaddxl+tkeTluT1V9Mk0sKVivv32/UxjjbTN7SAeTsJotfA3qQMwoC109fqbhd3dZklfgdTbBVueEVytJM2/dwMyjf8nyGYT/o0OwSMesPcEHz6lpJ5W6+b0l</X509Certificate></DigitalId></ServiceDigitalIdentity></ServiceDigitalIdentities>
+    <TSLLocation>https://tsl.example.test/HR.xml</TSLLocation>
+    <AdditionalInformation>
+     <OtherInformation><tslx:MimeType>application/vnd.etsi.tsl+xml</tslx:MimeType></OtherInformation>
+     <OtherInformation><SchemeTerritory>HR</SchemeTerritory></OtherInformation>
+    </AdditionalInformation>
+   </OtherTSLPointer>
+  </PointersToOtherTSL>
+ </SchemeInformation>
+<Signature xmlns="http://www.w3.org/2000/09/xmldsig#"><SignedInfo><CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#" /><SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256" /><Reference URI=""><Transforms><Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature" /><Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#" /></Transforms><DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256" /><DigestValue>kk2EmlpV081mPjDEqBnLRIKF/DMm848XUyE/on6MMgo=</DigestValue></Reference></SignedInfo><SignatureValue>qxNL44zW3yTrrg5cuVYOBsgZPfVwv1dfLFHDMhXahZDsNiivVusl7XrmxGNLPd/lZKJUawIcxmpw1vw/O6vJ/JXXbJ+DFP/2WDCMzZEUT0El8xscFcF8ng45f6YcBzEIdjkmc32oznUnxKsz+YhkP0Epu2xUfiEsBPxGLduAQEpY7yLpHkkGl2P64ZJ4pJK9N7nJW8ja7SbTOmjXR5/tRDT0usSxOCVhaJElykA9qYWe6FPlX6cKnWhNqMBN4poiTdT6osS5hN+PmCVX6TJWQhpsaXHA0q8x9J6+X32Ad5kcrrtzWewKvRrzmEFA2qsIPVTidn1l/ijrCqNqnWE/vQ==</SignatureValue><KeyInfo><X509Data><X509Certificate>MIIC4TCCAcmgAwIBAgIJAPZIwCyQ/aZbMA0GCSqGSIb3DQEBCwUAMDAxCzAJBgNVBAYTAkhSMSEwHwYDVQQDExhQREZSVVNUIFRlc3QgTE9UTCBTaWduZXIwHhcNMjUwMTAxMDAwMDAwWhcNMzAwMTAxMDAwMDAwWjAwMQswCQYDVQQGEwJIUjEhMB8GA1UEAxMYUERGUlVTVCBUZXN0IExPVEwgU2lnbmVyMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvg1N4OBGYx55p1GGzYh/c5TeTM+yPVbPz6f3DmUrg0CW2k8l+IaTVd8GtR5hfWRwQjvagIfkYZBkNNdBOLKZsaHRcr/tiXGGrNfh0MxQY3fqi3TKxAj9uHLWctyZsP0NP5dibSfH6vPQuIuYYN9r7I2xHzWnUjvqxnt8bPZh5eXOVi6J1x+pOsxb2L6NSKkxqeHNmqzuUBrBPRVwDtOVJGgaGXCDWhLFanmUbvFYgYpv7/9wbwjtNkdMxqDSfCqdcw/VUsIZdMITc2/0lgcJlL2rz3UYl0eYfvhcPd39zvYcCNpSqNFJs5hsLpd1CvE8QBasG4DP79MNOzu6Dj6cqQIDAQABMA0GCSqGSIb3DQEBCwUAA4IBAQCcrzEznJhWe6r5w+2aaX8AGvsHAdoK6t5ZIzkEolvQZDgG7686HjClrYEFJx/atHzhElASx7DnOiS3GVwRQkS18MD6YERmxrIfcNhasI7MldjHbYdvTRSxzLU8azyaDXpEt6YHtwEqSHGta+34N0VgxsENp+Fy45MNeccpMsqQYHaCRFOWQg2GqHLniUAYqITC/cRKm3/c/ZHCGyVfsRc1L6ST+HuXMEdbS5KeqMKA9JBN++UwrePPzRlhEHtUBKd6NZ8PQdHH4TOpDgCRjBNkJMT+wtty280/hk/U3Oh4uLX8Y8Z8ZepdJknz9WxVnRuTuTJl3J0Buss8v4ztyOZs</X509Certificate></X509Data></KeyInfo></Signature></TrustServiceStatusList>

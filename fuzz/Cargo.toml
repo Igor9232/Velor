@@ -1,0 +1,112 @@
+# cargo-fuzz project (libFuzzer). Not a member of the main workspace: it
+# has its own `[workspace]` (so the root Cargo.toml needs no exclude entry)
+# and its own `[patch.crates-io]` for the vendored hayro crates, which the
+# root workspace's patch does not reach. See README.md for the commands.
+[package]
+name = "pdfrust-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "AGPL-3.0-only"
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+hayro-syntax = "0.9"
+pdfrust-core = { path = "../crates/pdfrust-core" }
+pdfrust-scene = { path = "../crates/pdfrust-scene" }
+pdfrust-sign = { path = "../crates/pdfrust-sign" }
+pdfrust-edit = { path = "../crates/pdfrust-edit" }
+pdfrust-annot = { path = "../crates/pdfrust-annot" }
+
+[patch.crates-io]
+hayro-interpret = { path = "../vendor/hayro-interpret" }
+hayro-syntax = { path = "../vendor/hayro-syntax" }
+hayro-font = { path = "../vendor/hayro-font" }
+
+# cargo fuzz builds with --release (plus sanitizer and coverage flags).
+# Debug assertions stay on so overflow checks find arithmetic bugs.
+[profile.release]
+opt-level = 3
+debug = 1
+debug-assertions = true
+overflow-checks = true
+panic = "unwind"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "syntax_open"
+path = "fuzz_targets/syntax_open.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "syntax_password"
+path = "fuzz_targets/syntax_password.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "scene_record"
+path = "fuzz_targets/scene_record.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sign_asn1"
+path = "fuzz_targets/sign_asn1.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sign_cms"
+path = "fuzz_targets/sign_cms.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sign_check"
+path = "fuzz_targets/sign_check.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "edit_tools"
+path = "fuzz_targets/edit_tools.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "edit_range"
+path = "fuzz_targets/edit_range.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "annot_session"
+path = "fuzz_targets/annot_session.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "annot_text"
+path = "fuzz_targets/annot_text.rs"
+test = false
+doc = false
+bench = false

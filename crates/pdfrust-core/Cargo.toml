@@ -1,0 +1,16 @@
+[package]
+name = "pdfrust-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+vello.workspace = true
+thiserror.workspace = true
+# Not used in code (that goes through `vello::wgpu`): selects wgpu's backends
+# for every crate that renders (see the workspace Cargo.toml).
+wgpu.workspace = true
+
+# Metal on macOS (the backend `wgpu/default` used to bring there).
+[target.'cfg(target_os = "macos")'.dependencies]
+wgpu = { workspace = true, features = ["metal"] }

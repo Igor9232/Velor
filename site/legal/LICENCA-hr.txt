@@ -1,0 +1,106 @@
+LICENCA ZA VELOR
+
+Copyright © 2026 Igor Lihtar
+
+Velor je slobodni softver: smijete ga dalje distribuirati i mijenjati pod
+uvjetima licence GNU Affero General Public License, inačica 3, koju je
+objavila Free Software Foundation. Pravno je mjerodavan engleski tekst te
+licence, u datoteci LICENSE.txt koja je uz program; ovo je sažetak.
+
+Izvorni kod: https://github.com/Igor9232/Velor
+
+Ukratko, licenca vam dopušta:
+  * koristiti Velor besplatno, u osobne i poslovne svrhe, na bilo kojem
+    broju računala;
+  * proučavati i mijenjati izvorni kod;
+  * dijeliti Velor, izmijenjen ili neizmijenjen, ako ga dijelite pod istom
+    licencom i uz izvorni kod. To vrijedi i kad izmijenjenu inačicu nudite
+    drugima preko mreže.
+
+Velor se daje u nadi da će biti koristan, ali BEZ IKAKVOG JAMSTVA, čak i
+bez prešutnog jamstva PRIKLADNOSTI ZA PRODAJU ili ZA ODREĐENU NAMJENU. Ništa
+ovdje ne ograničava prava koja vam daju prisilni propisi, osobito kao
+potrošaču u Europskoj uniji.
+
+
+KOMERCIJALNA LICENCA
+
+Ako Velor ili njegov engine za prikaz želite koristiti u softveru koji ne
+objavljujete pod licencom GNU AGPL, dostupna je posebna komercijalna
+licenca. Moguć je i razvoj po narudžbi i podrška. Kontakt:
+support@voidown.com
+
+
+KOMPONENTE TREĆIH STRANA
+
+Velor sadrži komponente otvorenog koda koje zadržavaju svoje licence.
+Njihovi su puni tekstovi u datoteci THIRD-PARTY-NOTICES.txt.
+
+
+IME I LOGOTIP
+
+Licenca se odnosi na kod, a ne na ime „Velor” ni njegov logotip. Izmijenjena
+inačica koju distribuirate treba nositi drugo ime, da je nitko ne zamijeni
+sa službenim programom.
+
+
+PRIVATNOST I PRISTUP MREŽI
+
+Velor radi bez internetske veze. Nema telemetrije, analitike, oglasa ni
+korisničkog računa i nikad nikamo ne šalje vaše dokumente. Vaše
+postavke, popis nedavnih dokumenata, pregledi stranica, zapisnici,
+datoteke o rušenju programa ostaju na vašem računalu
+(u mapi %LOCALAPPDATA%\Velor, osim ako ih premjestite); deinstalacija ih
+može izbrisati.
+
+Velor se na internet spaja samo u ovim slučajevima:
+
+  a) Provjera ažuriranja. U inačici koja ima izvor ažuriranja (službena
+     izdanja ga imaju) provjera je isključena dok je ne odaberete;
+     čarobnjak pri prvom pokretanju nudi automatsku provjeru, unaprijed
+     označenu, a izbor se u svakom trenutku mijenja u Postavke >
+     Ažuriranja. Provjera se sastoji od dva HTTPS GET zahtjeva za male
+     statične datoteke s adrese ažuriranja prikazane u programu, za
+     službena izdanja
+     https://github.com/Igor9232/Velor/releases/latest/download/ :
+     „stable.json“ (potpisani podaci o ažuriranju) i „stable.json.sig“
+     (njihov potpis), odnosno „beta.json“ i „beta.json.sig“ na kanalu
+     beta. GitHub ih može preusmjeriti na svoje poslužitelje za
+     preuzimanje. Zahtjevi ne sadrže nikakav identifikator ni podatke
+     o vama, vašem računalu ili vašim dokumentima; kao i svaki HTTPS
+     zahtjev otkrivaju vašu IP adresu, a zaglavlje User-Agent navodi
+     Velor i njegovu inačicu. Na ono što GitHub bilježi primjenjuje se
+     GitHubova izjava o privatnosti. Automatska provjera pokreće se
+     nekoliko sekundi nakon pokretanja Velora (ne ponovno unutar minute
+     od zadnje provjere), svakih 10 minuta dok je otvoren i kad njegov
+     prozor dođe u prvi plan (ne unutar 2 minute od zadnje provjere);
+     ne dok je povijest isključena, osim ako i to dopustite. Provjera na
+     zahtjev pokreće se samo kad kliknete Provjeri ažuriranja.
+
+     Kad se pronađe nova inačica, ništa se ne preuzima dok ne kliknete
+     Preuzmi ili Ažuriraj sada. Velor tada preuzima datoteku navedenu
+     u potpisanim podacima o ažuriranju (za službena izdanja s GitHuba),
+     provjerava njezinu veličinu i kontrolni zbroj SHA-256 prema tim
+     podacima te njezin potpis koda, ako ga ima, a instalirani program
+     zamjenjuje tek kad kliknete Ažuriraj i ponovno pokreni
+     (instalacijski paket samo se sprema u mapu Preuzimanja, da ga vi
+     pokrenete). Bilješke o izdanju otvaraju se u web-pregledniku samo
+     kad ih kliknete.
+
+  b) Digitalni potpisi. Mrežna provjera potpisa (podaci o opozivu poput
+     OCSP-a i CRL-ova, certifikati izdavatelja, pouzdani popisi EU-a)
+     pokreće se samo ako je uključite u postavkama ili pokrenete radnju
+     za koju je navedeno da se spaja na mrežu; vremenski žig dohvaća se
+     samo kad potpisujete s poslužiteljem vremenskih žigova. Ti zahtjevi
+     idu poslužiteljima navedenima u certifikatima ili onima koje vi
+     odaberete i sadrže ono što ti protokoli traže (primjerice serijske
+     brojeve certifikata ili sažetak potpisa koji se vremenski žigosa),
+     nikad sam dokument.
+
+  c) Poveznice. Web-poveznica u dokumentu ili poveznica u Velorovim
+     dijalozima otvara se u web-pregledniku tek kad je potvrdite ili
+     kliknete.
+
+Velor koristi značajke sustava Windows koje mogu imati vlastite uvjete
+privatnosti (primjerice prepoznavanje teksta i čitanje naglas, koji rade
+lokalno).

@@ -1,0 +1,31 @@
+[package]
+name = "pdfrust-scene"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pdfrust-core.workspace = true
+hayro-syntax.workspace = true
+hayro-interpret.workspace = true
+memmap2.workspace = true
+rayon.workspace = true
+parking_lot.workspace = true
+log.workspace = true
+rustc-hash = "2"
+# Output preview: RGB to CMYK through the output intent profile (the same
+# version hayro-interpret uses, so it is built once).
+moxcms = { version = "0.8.1", features = ["options"] }
+# Regular-expression search in page text (already in the lock file through env_logger).
+regex = "1.13"
+# CPU fallback rasterizer (same version/features hayro uses, so it is built once).
+vello_cpu = { version = "0.3.0", default-features = false, features = ["std", "png", "u8_pipeline"] }
+
+# statvfs / posix_fallocate for the mapped pixel buffers (`pixels.rs`); already
+# in the build through memmap2, so nothing new is compiled.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+# Test documents of the print-production tools (already used by pdfrust-cli).
+pdf-writer = "0.14"

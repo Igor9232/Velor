@@ -1,0 +1,87 @@
+# cargo-deny configuration: `cargo deny check` (or scripts/audit.ps1).
+# https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+targets = [
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+]
+all-features = false
+
+[advisories]
+# RustSec advisory database (fetched by cargo-deny).
+version = 2
+yanked = "deny"
+# Unmaintained crates are reported for the workspace's own dependencies.
+unmaintained = "workspace"
+ignore = [
+    # Add advisories here only with a reason and a review date, e.g.
+    # { id = "RUSTSEC-0000-0000", reason = "not reachable: ...; review 2027-01" },
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+# Permissive licenses, all compatible with Velor's GNU AGPL 3.0 (their
+# notices: scripts/make-notices.ps1).
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "BSL-1.0",
+    "CC0-1.0",
+    "OFL-1.1",
+    "Ubuntu-font-1.0",
+    "MPL-2.0",
+    "Unlicense",
+    "NCSA",
+]
+# Velor's own crates (workspace Cargo.toml: AGPL-3.0-only, LICENSE).
+# They set no `publish = false`, so `private.ignore` below does not skip
+# them; no third-party crate uses this reference.
+exceptions = [
+    { allow = ["AGPL-3.0-only"], crate = "pdfrust-annot" },
+    { allow = ["AGPL-3.0-only"], crate = "pdfrust-app" },
+    { allow = ["AGPL-3.0-only"], crate = "pdfrust-cli" },
+    { allow = ["AGPL-3.0-only"], crate = "pdfrust-core" },
+    { allow = ["AGPL-3.0-only"], crate = "pdfrust-edit" },
+    { allow = ["AGPL-3.0-only"], crate = "pdfrust-ocr" },
+    { allow = ["AGPL-3.0-only"], crate = "pdfrust-render" },
+    { allow = ["AGPL-3.0-only"], crate = "pdfrust-scene" },
+    { allow = ["AGPL-3.0-only"], crate = "pdfrust-shellext" },
+    { allow = ["AGPL-3.0-only"], crate = "pdfrust-sign" },
+]
+
+[licenses.private]
+# The workspace crates themselves are not published.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+highlight = "all"
+deny = [
+    # Network stacks must not creep into the reader (opening a document
+    # never makes requests; see pdfrust-sign's TrustStore docs).
+    { name = "reqwest", reason = "the reader makes no network requests" },
+    { name = "hyper", reason = "the reader makes no network requests" },
+    { name = "ureq", reason = "the reader makes no network requests" },
+    # OpenSSL: the project is pure Rust (RustCrypto).
+    { name = "openssl-sys", reason = "pure-Rust cryptography only" },
+]
+skip = []
+skip-tree = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

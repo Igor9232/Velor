@@ -1,0 +1,15 @@
+# rustfmt settings that match how the code base is actually written: long
+# single lines (struct literals, calls and conditions stay on one line while
+# they fit), not rustfmt's default 100 columns with its narrow per-construct
+# limits.
+#
+# Chosen by measuring `rustfmt --check` against a sample of files from every
+# crate (2026-11): max_width 145 with use_small_heuristics = "Max" gives the
+# smallest diff (about a third of the default 100-column one; most of what
+# remains is the order of names inside `use` lists, where the code base mixes
+# the 2021 and 2024 sort orders). The code base has NOT been reformatted yet;
+# CI runs `cargo fmt --check` as a non-blocking step until one formatting
+# commit is made at a quiet moment (docs/release/RELEASING.md, "CI").
+edition = "2021"
+max_width = 145
+use_small_heuristics = "Max"

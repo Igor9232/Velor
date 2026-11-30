@@ -1,0 +1,25 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    # vendor/hayro-* are patched copies; they are updated by hand
+    # (see vendor/*/README.pdfrust.md).
+    ignore:
+      - dependency-name: hayro
+      - dependency-name: hayro-syntax
+      - dependency-name: hayro-interpret
+      - dependency-name: hayro-font
+    groups:
+      gpu-stack:
+        patterns: ["vello*", "wgpu*", "egui*", "winit"]
+  - package-ecosystem: cargo
+    directory: /fuzz
+    schedule:
+      interval: monthly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

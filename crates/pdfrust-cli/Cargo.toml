@@ -1,0 +1,29 @@
+[package]
+name = "pdfrust-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "pdfrust-cli"
+path = "src/main.rs"
+
+[dependencies]
+pdfrust-core.workspace = true
+pdfrust-scene.workspace = true
+pdfrust-edit.workspace = true
+pdfrust-ocr = { path = "../pdfrust-ocr" }
+hayro.workspace = true
+hayro-syntax.workspace = true
+hayro-interpret.workspace = true
+vello.workspace = true
+anyhow.workspace = true
+log.workspace = true
+env_logger.workspace = true
+png.workspace = true
+pollster.workspace = true
+rayon.workspace = true
+# Test corpus generation only.
+pdf-writer = "0.14"
+ttf-parser = "0.25.1"
+miniz_oxide = "0.8.9"

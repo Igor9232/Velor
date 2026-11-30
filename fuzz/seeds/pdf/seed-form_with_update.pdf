@@ -1,0 +1,101 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [10 0 R 11 0 R 12 0 R 15 0 R 16 0 R] /DR << /Font << /Helv 5 0 R >> >> /DA (/Helv 0 Tf 0 g) /NeedAppearances true >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R /Annots [10 0 R 11 0 R 13 0 R 14 0 R 15 0 R 16 0 R 20 0 R 21 0 R] >>
+endobj
+4 0 obj
+<<  /Length 35 >>
+stream
+BT /F1 12 Tf 72 740 Td (Form) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+10 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V (Ana) /DA (/Helv 12 Tf 0 0 1 rg) /Rect [100 700 300 720] /F 4 /MaxLen 20 /Q 1 /P 3 0 R >>
+endobj
+11 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Btn /T (agree) /V /Off /AS /Off /Rect [100 660 116 676] /AP << /N << /Yes 6 0 R /Off 7 0 R >> >> /P 3 0 R >>
+endobj
+12 0 obj
+<< /FT /Btn /Ff 49152 /T (color) /V /red /Kids [13 0 R 14 0 R] >>
+endobj
+13 0 obj
+<< /Type /Annot /Subtype /Widget /Parent 12 0 R /AS /red /Rect [100 620 116 636] /AP << /N << /red 6 0 R /Off 7 0 R >> >> >>
+endobj
+14 0 obj
+<< /Type /Annot /Subtype /Widget /Parent 12 0 R /AS /Off /Rect [130 620 146 636] /AP << /N << /blue 6 0 R /Off 7 0 R >> >> >>
+endobj
+15 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Ch /Ff 131072 /T (city) /V (Split) /Opt [(Zagreb) (Split) [(ri) (Rijeka)]] /DA (/Helv 10 Tf 0 g) /Rect [100 580 250 600] >>
+endobj
+16 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Sig /T (Signature1) /Rect [300 100 500 150] /F 132 >>
+endobj
+6 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 16 16] /Length 18 >>
+stream
+0 g 3 3 10 10 re f
+endstream
+endobj
+7 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 16 16] /Length 0 >>
+stream
+
+endstream
+endobj
+20 0 obj
+<< /Type /Annot /Subtype /Highlight /Rect [70 735 120 755] /QuadPoints [70 755 120 755 70 735 120 735] /C [1 1 0] /T (Reviewer) /Contents (check) >>
+endobj
+21 0 obj
+<< /Type /Annot /Subtype /Text /Rect [400 700 420 720] /Contents <FEFF0160> /Open false /C [1 0.8 0] >>
+endobj
+xref
+0 22
+0000000000 65535 f 
+0000000015 00000 n 
+0000000202 00000 n 
+0000000259 00000 n 
+0000000451 00000 n 
+0000000537 00000 n 
+0000001608 00000 n 
+0000001724 00000 n 
+0000000000 65535 f 
+0000000000 65535 f 
+0000000634 00000 n 
+0000000794 00000 n 
+0000000957 00000 n 
+0000001039 00000 n 
+0000001180 00000 n 
+0000001322 00000 n 
+0000001500 00000 n 
+0000000000 65535 f 
+0000000000 65535 f 
+0000000000 65535 f 
+0000001821 00000 n 
+0000001986 00000 n 
+trailer
+<< /Size 22 /Root 1 0 R >>
+startxref
+2106
+%%EOF
+10 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V (Marko) /DA (/Helv 12 Tf 0 g) /Rect [100 700 300 720] /P 3 0 R >>
+endobj
+xref
+0 1
+0000000000 65535 f 
+10 1
+0000002612 00000 n 
+trailer
+<< /Size 11 /Prev 2106 /Root 1 0 R >>
+startxref
+2748
+%%EOF

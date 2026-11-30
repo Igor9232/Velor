@@ -1,0 +1,165 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+exclude = ["vendor"]
+
+[workspace.package]
+version = "0.2.3"
+edition = "2021"
+license = "AGPL-3.0-only"
+
+[workspace.dependencies]
+pdfrust-core = { path = "crates/pdfrust-core" }
+pdfrust-scene = { path = "crates/pdfrust-scene" }
+pdfrust-render = { path = "crates/pdfrust-render" }
+pdfrust-edit = { path = "crates/pdfrust-edit" }
+
+# PDF
+hayro-syntax = "0.9"
+hayro-interpret = "0.9"
+hayro = "0.9"
+
+# GPU. Always use the re-exports `vello::wgpu`, `vello::kurbo`, `vello::peniko`
+# (via `pdfrust_core::{wgpu, kurbo, peniko}`) so versions can never diverge.
+# Without `wgpu_default` (= `wgpu/default`): that would build every wgpu
+# backend, GLES / WebGL / WebGPU included.
+vello = { version = "0.12", default-features = false, features = ["wgpu"] }
+# Only to choose wgpu's backends, the same wgpu 30 vello and egui-wgpu are
+# built against (pdfrust-core depends on it; code keeps using `vello::wgpu`):
+# DirectX 12 and Vulkan (Metal on macOS, pdfrust-core). No GLES backend (and
+# no naga GLSL writer): Vello does not run on wgpu's GL backend, instances
+# are created without GL unless it is asked for, and
+# `pdfrust-render/src/gpu.rs` drops GL adapters whenever there is another.
+# wgpu itself always turns on `wgpu-core/renderdoc` on native targets (a
+# dynamically loaded capture hook; no feature removes it).
+wgpu = { version = "30.0.2", default-features = false, features = ["std", "parking_lot", "dx12", "vulkan", "wgsl"] }
+
+# Window + UI (egui 0.37 is on wgpu 30 and winit 0.30, same as vello 0.12)
+winit = "0.30"
+egui = "0.37"
+# Without its defaults (`wgpu/default` and `wgpu/webgl`, see `wgpu` above;
+# the other two only matter on wasm and with its `winit` feature).
+egui-wgpu = { version = "0.37", default-features = false }
+# Defaults without `links` (the `webbrowser` crate, used only for egui's
+# `OpenUrl` output: pdfrust has no egui hyperlinks and opens links itself).
+# `clipboard` stays: copy / paste in text fields.
+egui-winit = { version = "0.37", default-features = false, features = ["clipboard", "wayland", "x11"] }
+rfd = "0.18"
+
+# Utilities
+memmap2 = "0.9"
+rayon = "1"
+parking_lot = "0.12"
+crossbeam-channel = "0.5"
+anyhow = "1"
+thiserror = "2"
+log = "0.4"
+env_logger = "0.11"
+bytemuck = { version = "1", features = ["derive"] }
+pollster = "1"
+png = "0.18"
+
+# hayro 0.9.0 crates with local performance changes (parallel image decode
+# passes, fewer interpreter allocations, caches that can be shared across
+# pages); each directory has a README.pdfrust.md listing its changes.
+[patch.crates-io]
+hayro-interpret = { path = "vendor/hayro-interpret" }
+hayro-syntax = { path = "vendor/hayro-syntax" }
+hayro-font = { path = "vendor/hayro-font" }
+
+# Dependencies are compiled optimized even in dev builds: an unoptimized PDF
+# interpreter / encoder is too slow to judge smoothness.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+debug = "line-tables-only"
+
+# For builds that are handed out: whole-program optimization. Several minutes
+# to build, so day-to-day work uses `release`.
+#   cargo build --profile dist -p pdfrust-app
+# Never `panic = "abort"`: malformed PDFs are contained with `catch_unwind`.
+#
+# Optimized for size by default (UI, dialogs, page tools, signatures, wgpu and
+# its shader compiler naga, ...: code that runs once per click or per frame
+# setup), with the crates that do the per-page / per-pixel work at full speed
+# below: parsing and interpreting PDFs, decoding images, fonts and
+# compressed streams, colour conversion, building and rasterizing scenes.
+# Each line names the crate whose own code does the work (flate2 and png are
+# thin wrappers around zlib-rs / miniz_oxide / fdeflate, vello_cpu around
+# vello_common, hayro-font reads glyph outlines with skrifa / read-fonts).
+# Where the lock file has a second version only egui uses (vello_cpu 0.2,
+# vello_common 0.2, skrifa 0.44, read-fonts 0.41), the spec names the version
+# the renderers use; after a version bump cargo warns that the spec "does
+# not match any of the packages". With fat LTO, functions from these crates
+# keep what their own opt-level 3 pass did (inlining within the crate,
+# unrolling, vectorization); the link-time pass over the whole program runs
+# at the binary's `s` (inlining across crates is size-minded there).
+[profile.dist]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+
+# PDF parsing, interpretation, fonts, cmaps, CCITT / JBIG2 / JPEG 2000.
+[profile.dist.package.hayro-syntax]
+opt-level = 3
+[profile.dist.package.hayro-interpret]
+opt-level = 3
+[profile.dist.package.hayro]
+opt-level = 3
+[profile.dist.package.hayro-font]
+opt-level = 3
+[profile.dist.package.hayro-cmap]
+opt-level = 3
+[profile.dist.package.hayro-ccitt]
+opt-level = 3
+[profile.dist.package.hayro-jbig2]
+opt-level = 3
+[profile.dist.package.hayro-jpeg2000]
+opt-level = 3
+[profile.dist.package."skrifa@0.49"]
+opt-level = 3
+[profile.dist.package."read-fonts@0.46"]
+opt-level = 3
+# Scenes, GPU encoding, CPU rasterizer, geometry, image scaling (hayro).
+[profile.dist.package.pdfrust-scene]
+opt-level = 3
+[profile.dist.package.pdfrust-render]
+opt-level = 3
+[profile.dist.package.vello]
+opt-level = 3
+[profile.dist.package.vello_encoding]
+opt-level = 3
+[profile.dist.package."vello_cpu@0.3"]
+opt-level = 3
+[profile.dist.package."vello_common@0.3"]
+opt-level = 3
+[profile.dist.package.kurbo]
+opt-level = 3
+[profile.dist.package.pic-scale]
+opt-level = 3
+# Colour conversion, JPEG, Flate, PNG.
+[profile.dist.package.moxcms]
+opt-level = 3
+[profile.dist.package.pxfm]
+opt-level = 3
+[profile.dist.package.zune-jpeg]
+opt-level = 3
+[profile.dist.package.flate2]
+opt-level = 3
+[profile.dist.package.zlib-rs]
+opt-level = 3
+[profile.dist.package.miniz_oxide]
+opt-level = 3
+[profile.dist.package.png]
+opt-level = 3
+[profile.dist.package.fdeflate]
+opt-level = 3

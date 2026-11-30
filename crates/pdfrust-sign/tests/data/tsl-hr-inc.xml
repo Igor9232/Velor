@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tsl:TrustServiceStatusList xmlns:tsl="http://uri.etsi.org/02231/v2#" xmlns:ecc="http://uri.etsi.org/TrstSvc/SvcInfoExt/eSigDir-1999-93-EC-TrustedList/#" Id="TrustServiceStatusList" TSLTag="http://uri.etsi.org/19612/TSLTag">
+  <tsl:SchemeInformation>
+    <tsl:TSLVersionIdentifier>5</tsl:TSLVersionIdentifier>
+    <tsl:TSLSequenceNumber>42</tsl:TSLSequenceNumber>
+    <tsl:SchemeOperatorName><tsl:Name xml:lang="en">PDFRUST Test Supervisory Body &amp; Co &lt;test&gt;</tsl:Name></tsl:SchemeOperatorName>
+    <tsl:SchemeTerritory>HR</tsl:SchemeTerritory>
+    <tsl:ListIssueDateTime>2026-11-01T00:00:00Z</tsl:ListIssueDateTime>
+    <tsl:NextUpdate><tsl:dateTime>2027-05-01T00:00:00Z</tsl:dateTime></tsl:NextUpdate>
+  </tsl:SchemeInformation>
+  <tsl:TrustServiceProviderList>
+    <tsl:TrustServiceProvider>
+      <tsl:TSPInformation><tsl:TSPName><tsl:Name xml:lang="hr">PDFRUST Testni QTSP d.o.o.</tsl:Name><tsl:Name xml:lang="en">PDFRUST Test QTSP</tsl:Name></tsl:TSPName></tsl:TSPInformation>
+      <tsl:TSPServices>
+        <tsl:TSPService>
+          <tsl:ServiceInformation>
+            <tsl:ServiceTypeIdentifier>http://uri.etsi.org/TrstSvc/Svctype/CA/QC</tsl:ServiceTypeIdentifier>
+            <tsl:ServiceName><tsl:Name xml:lang="en">PDFRUST Test Qualified CA</tsl:Name></tsl:ServiceName>
+            <tsl:ServiceDigitalIdentity><tsl:DigitalId><tsl:X509Certificate>MIIB/TCCAYOgAwIBAgIBAjAKBggqhkjOPQQDAzBDMQswCQYDVQQGEwJIUjEVMBMGA1UECgwMUERGUlVTVCBUZXN0MR0wGwYDVQQDDBRQREZSVVNUIFRlc3QgUm9vdCBDQTAeFw0xODExMjMxMDAwMDBaFw0zNjExMTgxMDAwMDBaMEgxCzAJBgNVBAYTAkhSMRUwEwYDVQQKDAxQREZSVVNUIFRlc3QxIjAgBgNVBAMMGVBERlJVU1QgVGVzdCBRdWFsaWZpZWQgQ0EwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAATG4VnbVEQgNgsquS85ymeuoNOlopmGQFyTaoMuqDxJr9/StZ7oLe2A7T0Qf6+cMgSrKhIEV/B/Crce9t/r45udo2MwYTAdBgNVHQ4EFgQU7JeGt9f2CsWlkxqNeojTHaIghlEwHwYDVR0jBBgwFoAUzYKMhc8/IewVHvTqsennfj++DwUwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwCgYIKoZIzj0EAwMDaAAwZQIwNorg+r+MD9NvupIYqIAH/eU7z+ZrjvSwNWafAQYCnOW2gc6Jd7gZg4+f+hjGZc97AjEAvNqbHExCxJNOcZv3Z8xtc1bcDgJxDfkxyDUWs4MTzNn1eUSyPaslvL+YPgixGPYJ</tsl:X509Certificate></tsl:DigitalId></tsl:ServiceDigitalIdentity>
+            <tsl:ServiceStatus>http://uri.etsi.org/TrstSvc/TrustedList/Svcstatus/granted</tsl:ServiceStatus>
+            <tsl:StatusStartingTime>2026-06-01T00:00:00Z</tsl:StatusStartingTime>
+            <tsl:ServiceInformationExtensions>
+              <tsl:Extension Critical="true"><ecc:Qualifications><ecc:QualificationElement><ecc:Qualifiers><ecc:Qualifier uri="http://uri.etsi.org/TrstSvc/TrustedList/SvcInfoExt/QCWithQSCD" /></ecc:Qualifiers><ecc:CriteriaList assert="atLeastOne"><ecc:KeyUsage><ecc:KeyUsageBit name="nonRepudiation">true</ecc:KeyUsageBit></ecc:KeyUsage></ecc:CriteriaList></ecc:QualificationElement></ecc:Qualifications></tsl:Extension>
+              <tsl:Extension Critical="false"><tsl:AdditionalServiceInformation><tsl:URI xml:lang="en">http://uri.etsi.org/TrstSvc/TrustedList/SvcInfoExt/ForeSignatures</tsl:URI></tsl:AdditionalServiceInformation></tsl:Extension>
+            </tsl:ServiceInformationExtensions>
+          </tsl:ServiceInformation>
+          <tsl:ServiceHistory>
+            <tsl:ServiceHistoryInstance>
+              <tsl:ServiceTypeIdentifier>http://uri.etsi.org/TrstSvc/Svctype/CA/QC</tsl:ServiceTypeIdentifier>
+              <tsl:ServiceName><tsl:Name xml:lang="en">PDFRUST Test Qualified CA</tsl:Name></tsl:ServiceName>
+              <tsl:ServiceDigitalIdentity><tsl:DigitalId><tsl:X509Certificate>MIIB/TCCAYOgAwIBAgIBAjAKBggqhkjOPQQDAzBDMQswCQYDVQQGEwJIUjEVMBMGA1UECgwMUERGUlVTVCBUZXN0MR0wGwYDVQQDDBRQREZSVVNUIFRlc3QgUm9vdCBDQTAeFw0xODExMjMxMDAwMDBaFw0zNjExMTgxMDAwMDBaMEgxCzAJBgNVBAYTAkhSMRUwEwYDVQQKDAxQREZSVVNUIFRlc3QxIjAgBgNVBAMMGVBERlJVU1QgVGVzdCBRdWFsaWZpZWQgQ0EwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAATG4VnbVEQgNgsquS85ymeuoNOlopmGQFyTaoMuqDxJr9/StZ7oLe2A7T0Qf6+cMgSrKhIEV/B/Crce9t/r45udo2MwYTAdBgNVHQ4EFgQU7JeGt9f2CsWlkxqNeojTHaIghlEwHwYDVR0jBBgwFoAUzYKMhc8/IewVHvTqsennfj++DwUwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwCgYIKoZIzj0EAwMDaAAwZQIwNorg+r+MD9NvupIYqIAH/eU7z+ZrjvSwNWafAQYCnOW2gc6Jd7gZg4+f+hjGZc97AjEAvNqbHExCxJNOcZv3Z8xtc1bcDgJxDfkxyDUWs4MTzNn1eUSyPaslvL+YPgixGPYJ</tsl:X509Certificate></tsl:DigitalId></tsl:ServiceDigitalIdentity>
+              <tsl:ServiceStatus>http://uri.etsi.org/TrstSvc/TrustedList/Svcstatus/withdrawn</tsl:ServiceStatus>
+              <tsl:StatusStartingTime>2026-01-01T00:00:00Z</tsl:StatusStartingTime>
+            </tsl:ServiceHistoryInstance>
+            <tsl:ServiceHistoryInstance>
+              <tsl:ServiceTypeIdentifier>http://uri.etsi.org/TrstSvc/Svctype/CA/QC</tsl:ServiceTypeIdentifier>
+              <tsl:ServiceName><tsl:Name xml:lang="en">PDFRUST Test Qualified CA</tsl:Name></tsl:ServiceName>
+              <tsl:ServiceDigitalIdentity><tsl:DigitalId><tsl:X509Certificate>MIIB/TCCAYOgAwIBAgIBAjAKBggqhkjOPQQDAzBDMQswCQYDVQQGEwJIUjEVMBMGA1UECgwMUERGUlVTVCBUZXN0MR0wGwYDVQQDDBRQREZSVVNUIFRlc3QgUm9vdCBDQTAeFw0xODExMjMxMDAwMDBaFw0zNjExMTgxMDAwMDBaMEgxCzAJBgNVBAYTAkhSMRUwEwYDVQQKDAxQREZSVVNUIFRlc3QxIjAgBgNVBAMMGVBERlJVU1QgVGVzdCBRdWFsaWZpZWQgQ0EwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAATG4VnbVEQgNgsquS85ymeuoNOlopmGQFyTaoMuqDxJr9/StZ7oLe2A7T0Qf6+cMgSrKhIEV/B/Crce9t/r45udo2MwYTAdBgNVHQ4EFgQU7JeGt9f2CsWlkxqNeojTHaIghlEwHwYDVR0jBBgwFoAUzYKMhc8/IewVHvTqsennfj++DwUwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAQYwCgYIKoZIzj0EAwMDaAAwZQIwNorg+r+MD9NvupIYqIAH/eU7z+ZrjvSwNWafAQYCnOW2gc6Jd7gZg4+f+hjGZc97AjEAvNqbHExCxJNOcZv3Z8xtc1bcDgJxDfkxyDUWs4MTzNn1eUSyPaslvL+YPgixGPYJ</tsl:X509Certificate></tsl:DigitalId></tsl:ServiceDigitalIdentity>
+              <tsl:ServiceStatus>http://uri.etsi.org/TrstSvc/TrustedList/Svcstatus/granted</tsl:ServiceStatus>
+              <tsl:StatusStartingTime>2020-01-01T00:00:00Z</tsl:StatusStartingTime>
+            </tsl:ServiceHistoryInstance>
+          </tsl:ServiceHistory>
+        </tsl:TSPService>
+        <tsl:TSPService>
+          <tsl:ServiceInformation>
+            <tsl:ServiceTypeIdentifier>http://uri.etsi.org/TrstSvc/Svctype/TSA/QTST</tsl:ServiceTypeIdentifier>
+            <tsl:ServiceName><tsl:Name xml:lang="en">PDFRUST Test TSA</tsl:Name></tsl:ServiceName>
+            <tsl:ServiceDigitalIdentity><tsl:DigitalId><tsl:X509SKI>AAECAwQFBgcICQoLDA0ODxAREhM=</tsl:X509SKI></tsl:DigitalId></tsl:ServiceDigitalIdentity>
+            <tsl:ServiceStatus>http://uri.etsi.org/TrstSvc/TrustedList/Svcstatus/granted</tsl:ServiceStatus>
+            <tsl:StatusStartingTime>2020-01-01T00:00:00Z</tsl:StatusStartingTime>
+          </tsl:ServiceInformation>
+        </tsl:TSPService>
+      </tsl:TSPServices>
+    </tsl:TrustServiceProvider>
+  </tsl:TrustServiceProviderList>
+<Signature xmlns="http://www.w3.org/2000/09/xmldsig#"><SignedInfo><CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315" /><SignatureMethod Algorithm="http://www.w3.org/2001/04/xmldsig-more#rsa-sha256" /><Reference URI=""><Transforms><Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature" /><Transform Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315" /></Transforms><DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256" /><DigestValue>9mC6g26kZL94NdqgAkwXs8f8cyi6BGcfyonBOczvs1M=</DigestValue></Reference></SignedInfo><SignatureValue>Opsr/DMS1RALwpOuBBxMWNqGhwlQ8RI2XoV7laXR/XuEhfo3J3ox57EhgZGGlcyKAIv52iE2ckjsnADf2VemMZ4jAwEMwuBm2318C14ioRi0l+AhXVkwRqeQauUOQcKH0lvzYvhNQlrW1OG5Z9UIRF7lPopFVitu89FHoNWMvzTHnkm9fIVl4wNMvGuIymzQLLSDzR7enfHNj+rUpcUw9SL547Jd6iq6ypzGOHN6qN/wb3n5IGZSOryWMKxPh2cZDDU+ZraIVGmfYpRNFZSIDb0jyqldg4VXMaVJbNJy89lGSYg22lVg0CV5xqCTcz9csJsWh1reaORXDmgKxNdkxg==</SignatureValue><KeyInfo><X509Data><X509Certificate>MIIC9jCCAd6gAwIBAgIIIvgcxPOK41wwDQYJKoZIhvcNAQELBQAwOzELMAkGA1UEBhMCSFIxLDAqBgNVBAMTI1BERlJVU1QgVGVzdCBIUiBUcnVzdGVkIExpc3QgU2lnbmVyMB4XDTI1MDEwMTAwMDAwMFoXDTMwMDEwMTAwMDAwMFowOzELMAkGA1UEBhMCSFIxLDAqBgNVBAMTI1BERlJVU1QgVGVzdCBIUiBUcnVzdGVkIExpc3QgU2lnbmVyMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0pLM+lU+kUUcv4kPZCb/Vo6wkra1buGr0zMA7p0wuvV6Wm1cukNoQUO6mhOtQzTDZd+TrpUSXSNC9QIa3+rkP547/a7KuzA2O53qkrWkcJn6cmb6yxH5m2NySkhCUlqkujWEUyeHRcwoDxif9VWhLeIr8tnf+bOSoXuOKeaWOSlOhkOE1YCROsXUDleytGFKFsH1Ok0BgU4XKE3+g4F6cNIYZambHrzKD0Nv9uW6P76Rd/8Q+I3c4G0fbiXzt1ruhZ8vjhwT4WjE+CE01bms3tdFlMeTosE56A0AmmN61jzmt/ZszAFhU7jjtMN6wNKcmrO/QI5vOcNLjtcoBF49SQIDAQABMA0GCSqGSIb3DQEBCwUAA4IBAQAUuX5C4Ba5aROpGGTm/SAm3RUt21hxsE8jYAzEUlzGttYjo8wRYVvra7m5KPippzfwm/zhHiidROHWA2sePpV/MwY4XmyxAuGAcav/Trx1Oh7rLvNb+7t23CRfxWT5qoNZCoqQAVN2lxp1pxT7oAJs/pHII5uKcTJRoqiIw1V5JuVP3IepqAfhAI4ayj/DJaoh2fwUduop/pFcEPRPgIJnOezwESQEaddxl+tkeTluT1V9Mk0sKVivv32/UxjjbTN7SAeTsJotfA3qQMwoC109fqbhd3dZklfgdTbBVueEVytJM2/dwMyjf8nyGYT/o0OwSMesPcEHz6lpJ5W6+b0l</X509Certificate></X509Data></KeyInfo></Signature></tsl:TrustServiceStatusList>

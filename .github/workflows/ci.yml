@@ -1,0 +1,176 @@
+# Continuous integration: Windows is the product platform (fmt, clippy,
+# tests, the always-on mutation tests, a release build); Linux checks that
+# the library crates stay portable and runs short cargo-fuzz sessions.
+#
+# Actions are referenced by release tag for now: the commit SHAs written
+# earlier could not be verified offline, and an unverifiable SHA is worse
+# than an honest tag. Before the first run, pin each one to the commit its
+# tag points to (keep the tag as a comment), e.g.
+#   gh api repos/actions/checkout/git/ref/tags/v4.2.2 --jq .object.sha
+# (an annotated tag needs one more step: .../git/tags/<sha> --jq .object.sha).
+# Dependabot (.github/dependabot.yml) then proposes updates of the pins.
+#
+# Format and clippy are NON-BLOCKING until the one formatting commit and the
+# clippy cleanup are done (docs/release/RELEASING.md, "CI"): the steps run
+# and show their findings, but do not fail the job. Remove
+# `continue-on-error` from both steps afterwards.
+name: CI
+
+on:
+  push:
+    branches: [main, gpu-pdf-reader]
+  pull_request:
+  # No nightly schedule: Velor-src is private, so every run spends Actions
+  # minutes from the monthly quota (a full run cost ~115 of 3,000).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # The mutation tests' wall budget per test (seconds); deterministic seeds.
+  PDFRUST_FUZZ_SECS: "8"
+
+jobs:
+  windows:
+    name: Windows (fmt, clippy, tests, release build)
+    # Manual runs only (Actions tab > CI > Run workflow): Windows minutes
+    # count double, and release.yml builds Windows for every release tag.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4.2.2 # pin to a commit SHA before first use
+        with:
+          persist-credentials: false
+      # rust-toolchain.toml pins the version; rustup installs it on first use.
+      - name: Toolchain
+        run: |
+          rustup show active-toolchain
+          rustc --version
+      - uses: Swatinem/rust-cache@v2.7.8 # pin to a commit SHA before first use
+        with:
+          shared-key: windows
+      - name: Format (non-blocking until the formatting pass, see RELEASING.md)
+        continue-on-error: true
+        run: cargo fmt --all -- --check
+      - name: Clippy (non-blocking until the warning cleanup, see RELEASING.md)
+        continue-on-error: true
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --exclude pdfrust-app
+      - name: App tests (no GPU on the runner; GPU tests skip themselves)
+        run: cargo test -p pdfrust-app
+      - name: Mutation tests (fuzz_*)
+        shell: pwsh
+        run: |
+          cargo test -p pdfrust-scene --test fuzz_syntax --test fuzz_scene
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test -p pdfrust-sign --test fuzz_sign
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test -p pdfrust-edit --test fuzz_edit
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo test -p pdfrust-annot --test fuzz_annot
+      - name: Upload fuzz failures
+        if: failure()
+        uses: actions/upload-artifact@v4.6.2 # pin to a commit SHA before first use
+        with:
+          name: fuzz-failures
+          path: target/tmp/fuzz-failures/
+          if-no-files-found: ignore
+      - name: Release build
+        shell: pwsh
+        run: ./build-windows.ps1
+      - name: Upload build
+        uses: actions/upload-artifact@v4.6.2 # pin to a commit SHA before first use
+        with:
+          name: pdfrust-windows-x64
+          path: dist/PDFRUST/
+          retention-days: 7
+
+  audit:
+    name: cargo-deny (licenses, advisories, bans)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4.2.2 # pin to a commit SHA before first use
+        with:
+          persist-credentials: false
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked
+      - name: cargo deny
+        run: cargo deny --all-features check
+
+  linux-portable:
+    name: Linux (portable library crates)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4.2.2 # pin to a commit SHA before first use
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2.7.8 # pin to a commit SHA before first use
+        with:
+          shared-key: linux
+      - name: Check library crates
+        run: >
+          cargo check --all-targets
+          -p pdfrust-core -p pdfrust-scene -p pdfrust-render
+          -p pdfrust-edit -p pdfrust-annot -p pdfrust-sign -p pdfrust-cli
+      - name: Mutation tests (portable crates)
+        run: |
+          cargo test -p pdfrust-scene --test fuzz_syntax --test fuzz_scene
+          cargo test -p pdfrust-sign --test fuzz_sign
+          cargo test -p pdfrust-edit --test fuzz_edit
+          cargo test -p pdfrust-annot --test fuzz_annot
+
+  fuzz:
+    name: cargo-fuzz smoke (nightly, libFuzzer + ASan)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    needs: linux-portable
+    steps:
+      - uses: actions/checkout@v4.2.2 # pin to a commit SHA before first use
+        with:
+          persist-credentials: false
+      - name: Nightly toolchain and cargo-fuzz
+        run: |
+          rustup toolchain install nightly --profile minimal
+          cargo install cargo-fuzz --locked
+      - uses: Swatinem/rust-cache@v2.7.8 # pin to a commit SHA before first use
+        with:
+          workspaces: fuzz
+          shared-key: fuzz
+      - name: Run every target
+        working-directory: fuzz
+        env:
+          # 60 s per target (600 s only if a schedule trigger comes back).
+          FUZZ_SECONDS: ${{ github.event_name == 'schedule' && '600' || '60' }}
+        run: |
+          set -eu
+          for t in $(cargo +nightly fuzz list); do
+            case $t in
+              sign_asn1|sign_cms) seeds=seeds/der; dict=-dict=dict/asn1.dict ;;
+              edit_range|annot_text) seeds=; dict= ;;
+              *) seeds=seeds/pdf; dict=-dict=dict/pdf.dict ;;
+            esac
+            mkdir -p corpus/$t
+            echo "::group::$t"
+            cargo +nightly fuzz run $t corpus/$t $seeds -- $dict \
+              -max_total_time=$FUZZ_SECONDS -max_len=262144 \
+              -rss_limit_mb=4096 -malloc_limit_mb=3072 -timeout=20
+            echo "::endgroup::"
+          done
+      - name: Upload crashes
+        if: failure()
+        uses: actions/upload-artifact@v4.6.2 # pin to a commit SHA before first use
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts/
+          if-no-files-found: ignore

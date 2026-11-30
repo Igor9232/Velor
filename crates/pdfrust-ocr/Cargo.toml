@@ -1,0 +1,40 @@
+[package]
+name = "pdfrust-ocr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# OCR for scanned PDFs with the recognizer built into Windows 10/11
+# (Windows.Media.Ocr: no model downloads, the installed language packs).
+[dependencies]
+pdfrust-scene.workspace = true
+# Incremental update writer and its object model (`incr`, `obj`).
+pdfrust-annot = { path = "../pdfrust-annot" }
+hayro.workspace = true
+hayro-syntax.workspace = true
+hayro-interpret.workspace = true
+log.workspace = true
+thiserror.workspace = true
+# Compressing the text layer streams (the same flate2 build pdfrust-annot uses).
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+
+# WinRT through the `windows` crate already in the build (wgpu-hal and
+# gpu-allocator use 0.62.2): only features are added, nothing is compiled twice.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Foundation",
+    "Globalization",
+    "Graphics_Imaging",
+    "Media_Ocr",
+    "Storage_Streams",
+    "System_UserProfile",
+    "Win32_System_WinRT",
+] }
+windows-core = "0.62.2"
+windows-future = "0.3.2"
+windows-collections = "0.3.2"
+
+[dev-dependencies]
+# Glyph outlines of an installed font, for test pages with known text
+# (already in the build through pdfrust-cli).
+ttf-parser = "0.25.1"

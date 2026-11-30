@@ -1,0 +1,48 @@
+[package]
+name = "pdfrust-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "pdfrust"
+path = "src/main.rs"
+
+[features]
+default = ["a11y"]
+# Screen readers (UI Automation on Windows) through AccessKit: egui's tree of
+# the interface plus the visible pages (`a11y.rs`, `a11y_doc.rs`). Costs
+# nothing until an assistive technology asks for the tree.
+a11y = ["egui-winit/accesskit", "dep:windows"]
+
+[dependencies]
+pdfrust-core.workspace = true
+pdfrust-scene.workspace = true
+pdfrust-render.workspace = true
+pdfrust-edit.workspace = true
+pdfrust-sign = { path = "../pdfrust-sign" }
+pdfrust-annot = { path = "../pdfrust-annot" }
+# Text recognition with the OCR engine of Windows (`ocr_*.rs`).
+pdfrust-ocr = { path = "../pdfrust-ocr" }
+winit.workspace = true
+egui = { workspace = true, features = ["default_fonts"] }
+egui-wgpu.workspace = true
+egui-winit.workspace = true
+rfd.workspace = true
+log.workspace = true
+env_logger.workspace = true
+png.workspace = true
+pollster.workspace = true
+# CPU renderer for side-panel thumbnails of pages far from the view (already
+# built for pdfrust-cli; shares the vendored hayro-syntax/-interpret).
+hayro.workspace = true
+# Update manifest signatures (ECDSA P-256, `updater.rs`): the same crate and
+# features pdfrust-sign already builds (no new dependency; pdfrust-sign has
+# no public verification function for a raw SEC1 key).
+p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+
+# Read aloud with the speech synthesizer of Windows (SAPI 5, `a11y_speech.rs`):
+# the `windows` crate already in the build (0.62.2, through wgpu-hal and
+# pdfrust-ocr), three more of its features; nothing new is downloaded.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", optional = true, features = ["Win32_Foundation", "Win32_Media_Speech", "Win32_System_Com"] }

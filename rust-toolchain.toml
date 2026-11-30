@@ -1,0 +1,7 @@
+# egui 0.36+ (the first egui on wgpu 30, which Vello 0.12 requires) needs
+# rustc >= 1.95. Pinned per project so the machine-wide default toolchain is
+# left untouched; rustup installs this version side by side on first use.
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

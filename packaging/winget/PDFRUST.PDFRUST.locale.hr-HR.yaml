@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.6.0.schema.json
+PackageIdentifier: PDFRUST.PDFRUST
+PackageVersion: "{{VERSION}}"
+PackageLocale: hr-HR
+Publisher: PDFRUST
+PackageName: PDFRUST
+License: AGPL-3.0-only
+LicenseUrl: https://github.com/Igor9232/Velor/blob/main/LICENSE
+ShortDescription: Brzi PDF preglednik za Windows s iscrtavanjem na grafičkom procesoru.
+Description: |-
+  PDFRUST je preglednik PDF dokumenata koji stranice iscrtava na grafičkom
+  procesoru. Brzo otvara velike tiskarske i tehničke dokumente, pretražuje
+  tekst, ispunjava obrasce, dodaje komentare, provjerava digitalne potpise i
+  nudi alate za stranice (izdvajanje, dijeljenje, spajanje, okretanje) bez
+  ikakvih mrežnih zahtjeva.
+Tags:
+  - pdf
+  - preglednik
+ManifestType: locale
+ManifestVersion: 1.6.0

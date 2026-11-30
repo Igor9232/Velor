@@ -1,0 +1,25 @@
+[package]
+name = "pdfrust-annot"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Annotations, form filling and saving as an incremental update (pure Rust:
+# objects are read with hayro-syntax and written by a small serializer).
+[dependencies]
+pdfrust-core.workspace = true
+pdfrust-scene.workspace = true
+hayro-syntax.workspace = true
+log.workspace = true
+# Compressing embedded font subsets (the same flate2 build hayro-syntax uses).
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+# NFC normalization of form text (already in the tree through url/idna).
+icu_normalizer = "2"
+# PNG image stamps (already in the tree through the app).
+png.workspace = true
+
+[dev-dependencies]
+# Test documents with forms and text (already used by pdfrust-cli).
+pdf-writer = "0.14"
+# Rendering annotations to pixels in tests (already used by pdfrust-cli).
+hayro.workspace = true

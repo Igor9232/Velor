@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  PDFRUST MSI (WiX Toolset v4 / v5 schema). Built by scripts/make-msi.ps1:
+
+    wix build packaging\wix\PDFRUST.wxs -arch x64 -ext WixToolset.Util.wixext
+        -d Scope=perUser|perMachine -d Version=0.1.0 -d SourceDir=dist\PDFRUST
+        [-d WithShellExt=no] -o dist\release\PDFRUST-0.1.0-x64-peruser.msi
+
+  It writes the same registry data as the self-installer
+  (crates/pdfrust-app/src/install/mod.rs, registry_values): the ProgID
+  PDFRUST.Document, Applications\pdfrust.exe, "Open with" for .pdf,
+  Capabilities + RegisteredApplications (so PDFRUST appears in Settings >
+  Default apps; it never makes itself the default: Windows only lets the
+  user choose that), and a Start menu shortcut carrying the explicit
+  AppUserModelID PDFRUST.Reader (crates/pdfrust-app/src/startup.rs).
+  Settings > Apps lists the MSI itself (no separate Uninstall key).
+
+  Per-user (Scope=perUser): %LOCALAPPDATA%\Programs\PDFRUST, HKCU, no UAC.
+  Per-machine (Scope=perMachine): %ProgramFiles%\PDFRUST, HKLM, elevated.
+  The two have different UpgradeCodes (MSI cannot upgrade across install
+  contexts); both major-upgrade any older version of the same scope.
+
+  Do not install the MSI and the self-installer side by side for the same
+  user: both write HKCU\Software\Classes\PDFRUST.Document.
+
+  The Explorer shell extension (pdfrust_shell.dll: thumbnails and the
+  preview pane of .pdf files) is an optional feature that is OFF by
+  default, like the self-installer's opt-in checkbox ("Show PDF thumbnails
+  and previews in File Explorer", crates/pdfrust-app/src/install/dialogs.rs):
+  choosing it takes the .pdf thumbnail/preview handlers over from the app
+  that has them now. Turn it on with
+      msiexec /i PDFRUST-x.y.z-x64-peruser.msi SHELLEXTENSION=1
+  (or ADDLOCAL=ALL, or the feature tree of a full UI); a major upgrade
+  keeps the installed version's choice (MajorUpgrade migrates feature
+  states). The feature is in every MSI built from a dist folder that has
+  the DLL; -d WithShellExt=no leaves it out entirely.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <?ifndef Version ?><?error Pass -d Version=x.y.z ?><?endif?>
+  <?ifndef SourceDir ?><?define SourceDir = "..\..\dist\PDFRUST" ?><?endif?>
+  <?ifndef Scope ?><?define Scope = "perUser" ?><?endif?>
+  <?ifndef WithShellExt ?><?define WithShellExt = "yes" ?><?endif?>
+  <!-- THIRD-PARTY-NOTICES.txt, LICENSE.txt and LICENCA-hr.txt (packaging\);
+       make-msi.ps1 passes the absolute folder. -->
+  <?ifndef NoticesDir ?><?define NoticesDir = ".." ?><?endif?>
+
+  <!-- Never change these: they tie all versions of one scope together. -->
+  <?if $(var.Scope) = "perUser" ?>
+    <?define UpgradeCode = "A93F60F0-4F4B-4AA7-BB25-AFA78450D31A" ?>
+    <?define ProductName = "PDFRUST" ?>
+  <?elseif $(var.Scope) = "perMachine" ?>
+    <?define UpgradeCode = "4B9C7342-8F9F-4B3F-A02E-D7D190243424" ?>
+    <?define ProductName = "PDFRUST (all users)" ?>
+  <?else?>
+    <?error Scope must be perUser or perMachine ?>
+  <?endif?>
+
+  <!-- Shell extension CLSIDs: must equal the constants in
+       crates/pdfrust-app/src/install/shellext.rs (THUMBNAIL_CLSID,
+       PREVIEW_CLSID, PREVIEW_APPID), which pdfrust_shell.dll registers
+       itself; override with -d if that file changes. -->
+  <?ifndef ShellThumbnailClsid ?><?define ShellThumbnailClsid = "{7C3B1A52-4E0D-4F8B-9A61-2D5E8C40B7F1}" ?><?endif?>
+  <?ifndef ShellPreviewClsid ?><?define ShellPreviewClsid = "{A4E9C2D7-5B13-4C6E-8F02-91D7B3E6A5C8}" ?><?endif?>
+  <?ifndef ShellPreviewAppId ?><?define ShellPreviewAppId = "{3F6D8E21-C7A4-4B59-B0E3-6A1C9D2F4E87}" ?><?endif?>
+  <?define ThumbnailShellEx = "{E357FCCD-A995-4576-B01F-234630154E96}" ?>
+  <?define PreviewShellEx = "{8895B1C6-B41F-4C1C-A562-0D564250836F}" ?>
+
+  <Package Name="$(var.ProductName)"
+           Manufacturer="PDFRUST"
+           Version="$(var.Version)"
+           UpgradeCode="$(var.UpgradeCode)"
+           Scope="$(var.Scope)"
+           Language="1033"
+           Compressed="yes"
+           InstallerVersion="500">
+
+    <SummaryInformation Description="PDFRUST PDF reader" Manufacturer="PDFRUST" />
+
+    <MajorUpgrade AllowSameVersionUpgrades="no"
+                  DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="PdfrustIcon" SourceFile="$(var.SourceDir)\pdfrust.exe" />
+    <Property Id="ARPPRODUCTICON" Value="PdfrustIcon" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/" />
+
+    <!-- msiexec /x {product} REMOVEDATA=1 also deletes the per-user data
+         folder (%LOCALAPPDATA%\pdfrust: caches, recent files, settings) of
+         the user who uninstalls. Off by default. -->
+    <Property Id="REMOVEDATA" Secure="yes" />
+    <SetProperty Id="PDFRUSTDATADIR" Value="[LocalAppDataFolder]pdfrust\" Before="CostFinalize" Sequence="both" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <!-- Per-user MSIs redirect ProgramFiles64Folder to
+           %LOCALAPPDATA%\Programs (the self-installer's folder too). -->
+      <Directory Id="INSTALLFOLDER" Name="PDFRUST" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="PDFRUST" Level="1" AllowAbsent="no">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentGroupRef Id="Registration" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="RemoveUserData" />
+    </Feature>
+
+    <?if $(var.WithShellExt) = "yes" ?>
+    <!-- Explorer thumbnails and preview pane: opt-in. Level 1000 is above
+         the default INSTALLLEVEL (1), so it is not installed unless chosen:
+         SHELLEXTENSION=1, ADDLOCAL=ShellExtension / ALL, or the feature tree. -->
+    <Property Id="SHELLEXTENSION" Secure="yes" />
+    <Feature Id="ShellExtension"
+             Title="Explorer thumbnails and preview"
+             Description="Show PDF thumbnails and previews in File Explorer. Off unless you choose it: PDFRUST then takes over the thumbnails and the preview pane of .pdf files from the app that has them now; uninstalling gives them back."
+             Level="1000" AllowAbsent="yes" AllowAdvertise="no">
+      <Level Value="1" Condition="SHELLEXTENSION = 1" />
+      <ComponentGroupRef Id="ShellExt" />
+    </Feature>
+    <?endif?>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Component Id="MainExe" Bitness="always64">
+        <File Id="PdfrustExe" Source="$(var.SourceDir)\pdfrust.exe" KeyPath="yes" />
+      </Component>
+      <!-- The license texts next to the program, as the self-installer and
+           the ZIP have them: the open-source licenses want their notices to
+           travel with the program. Only files: no license dialog, nothing
+           to accept (the MSI has no UI). -->
+      <Component Id="ThirdPartyNotices" Bitness="always64">
+        <File Id="ThirdPartyNotices" Source="$(var.NoticesDir)\THIRD-PARTY-NOTICES.txt" KeyPath="yes" />
+      </Component>
+      <Component Id="EulaEn" Bitness="always64">
+        <File Id="EulaEn" Source="$(var.NoticesDir)\LICENSE.txt" KeyPath="yes" />
+      </Component>
+      <Component Id="EulaHr" Bitness="always64">
+        <File Id="EulaHr" Source="$(var.NoticesDir)\LICENCA-hr.txt" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <!-- HKMU: HKCU for per-user, HKLM for per-machine installs. -->
+    <ComponentGroup Id="Registration" Directory="INSTALLFOLDER">
+      <Component Id="ProgIdAndCapabilities" Bitness="always64">
+        <RegistryKey Root="HKMU" Key="Software\Classes\PDFRUST.Document">
+          <RegistryValue Value="PDF Document" Type="string" KeyPath="yes" />
+          <RegistryValue Name="FriendlyTypeName" Value="PDF Document" Type="string" />
+          <RegistryValue Name="AppUserModelID" Value="PDFRUST.Reader" Type="string" />
+          <RegistryValue Key="DefaultIcon" Value="&quot;[#PdfrustExe]&quot;,0" Type="string" />
+          <RegistryValue Key="shell" Value="open" Type="string" />
+          <RegistryValue Key="shell\open" Name="FriendlyAppName" Value="PDFRUST" Type="string" />
+          <RegistryValue Key="shell\open\command" Value="&quot;[#PdfrustExe]&quot; &quot;%1&quot;" Type="string" />
+        </RegistryKey>
+
+        <!-- "Open with" for .pdf: a value in a shared key, not the default. -->
+        <RegistryValue Root="HKMU" Key="Software\Classes\.pdf\OpenWithProgids" Name="PDFRUST.Document" Value="" Type="string" />
+
+        <RegistryKey Root="HKMU" Key="Software\Classes\Applications\pdfrust.exe">
+          <RegistryValue Name="FriendlyAppName" Value="PDFRUST" Type="string" />
+          <RegistryValue Key="DefaultIcon" Value="&quot;[#PdfrustExe]&quot;,0" Type="string" />
+          <RegistryValue Key="shell\open\command" Value="&quot;[#PdfrustExe]&quot; &quot;%1&quot;" Type="string" />
+          <RegistryValue Key="SupportedTypes" Name=".pdf" Value="" Type="string" />
+        </RegistryKey>
+
+        <!-- Settings > Default apps (the user picks the default there). -->
+        <RegistryKey Root="HKMU" Key="Software\PDFRUST\Capabilities">
+          <RegistryValue Name="ApplicationName" Value="PDFRUST" Type="string" />
+          <RegistryValue Name="ApplicationDescription" Value="Fast PDF reader" Type="string" />
+          <RegistryValue Name="ApplicationIcon" Value="&quot;[#PdfrustExe]&quot;,0" Type="string" />
+          <RegistryValue Key="FileAssociations" Name=".pdf" Value="PDFRUST.Document" Type="string" />
+        </RegistryKey>
+        <RegistryValue Root="HKMU" Key="Software\RegisteredApplications" Name="PDFRUST" Value="Software\PDFRUST\Capabilities" Type="string" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+
+  <Fragment>
+    <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder" Bitness="always64">
+      <Shortcut Id="PdfrustStartMenu" Name="PDFRUST" Description="PDF reader"
+                Target="[#PdfrustExe]" WorkingDirectory="INSTALLFOLDER" Icon="PdfrustIcon">
+        <!-- The same explicit AppUserModelID the running windows set, so
+             pinned taskbar icons, the Jump List and toasts match. -->
+        <ShortcutProperty Key="System.AppUserModel.ID" Value="PDFRUST.Reader" />
+      </Shortcut>
+      <RegistryValue Root="HKMU" Key="Software\PDFRUST\Installer" Name="StartMenuShortcut" Value="1" Type="integer" KeyPath="yes" />
+    </Component>
+  </Fragment>
+
+  <Fragment>
+    <Component Id="RemoveUserData" Directory="INSTALLFOLDER" Guid="6F1D2E53-8B0C-4F43-9B3A-3C5D7E9A1B20" Bitness="always64">
+      <RegistryValue Root="HKMU" Key="Software\PDFRUST\Installer" Name="DataCleanup" Value="1" Type="integer" KeyPath="yes" />
+      <util:RemoveFolderEx On="uninstall" Property="PDFRUSTDATADIR" Condition="REMOVEDATA = 1" />
+      <RemoveRegistryKey Root="HKMU" Key="Software\PDFRUST\Installer" Action="removeOnUninstall" />
+    </Component>
+  </Fragment>
+
+  <?if $(var.WithShellExt) = "yes" ?>
+  <Fragment>
+    <!-- The registry data of crates/pdfrust-app/src/install/shellext.rs
+         (entries()), written by MSI instead of DllRegisterServer. -->
+    <ComponentGroup Id="ShellExt" Directory="INSTALLFOLDER">
+      <Component Id="ShellDll" Bitness="always64">
+        <File Id="PdfrustShellDll" Source="$(var.SourceDir)\pdfrust_shell.dll" KeyPath="yes" />
+        <RegistryKey Root="HKMU" Key="Software\Classes\CLSID\$(var.ShellThumbnailClsid)">
+          <RegistryValue Value="PDFRUST PDF Thumbnail Provider" Type="string" />
+          <RegistryValue Key="InprocServer32" Value="[#PdfrustShellDll]" Type="string" />
+          <RegistryValue Key="InprocServer32" Name="ThreadingModel" Value="Apartment" Type="string" />
+        </RegistryKey>
+        <RegistryKey Root="HKMU" Key="Software\Classes\CLSID\$(var.ShellPreviewClsid)">
+          <RegistryValue Value="PDFRUST PDF Preview Handler" Type="string" />
+          <RegistryValue Name="DisplayName" Value="PDFRUST PDF Preview Handler" Type="string" />
+          <RegistryValue Name="AppID" Value="$(var.ShellPreviewAppId)" Type="string" />
+          <RegistryValue Key="InprocServer32" Value="[#PdfrustShellDll]" Type="string" />
+          <RegistryValue Key="InprocServer32" Name="ThreadingModel" Value="Apartment" Type="string" />
+        </RegistryKey>
+        <RegistryKey Root="HKMU" Key="Software\Classes\AppID\$(var.ShellPreviewAppId)">
+          <RegistryValue Value="PDFRUST PDF Preview Handler" Type="string" />
+          <RegistryValue Name="DllSurrogate" Value="%SystemRoot%\system32\prevhost.exe" Type="expandable" />
+        </RegistryKey>
+        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.pdf\ShellEx\$(var.ThumbnailShellEx)" Value="$(var.ShellThumbnailClsid)" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.pdf\ShellEx\$(var.PreviewShellEx)" Value="$(var.ShellPreviewClsid)" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\PDFRUST.Document\ShellEx\$(var.ThumbnailShellEx)" Value="$(var.ShellThumbnailClsid)" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\PDFRUST.Document\ShellEx\$(var.PreviewShellEx)" Value="$(var.ShellPreviewClsid)" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Microsoft\Windows\CurrentVersion\PreviewHandlers" Name="$(var.ShellPreviewClsid)" Value="PDFRUST PDF Preview Handler" Type="string" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+  <?endif?>
+</Wix>

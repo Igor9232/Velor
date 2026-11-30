@@ -1,0 +1,38 @@
+[package]
+name = "pdfrust-edit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# Page-level document tools (extract, split, merge, delete, insert, rotate):
+# read with hayro-syntax, write new PDF files. Used by pdfrust-cli and
+# pdfrust-app; nothing here runs unless a tool is used.
+[dependencies]
+hayro-syntax.workspace = true
+memmap2.workspace = true
+rustc-hash = "2"
+# Object and cross-reference streams (the same flate2 hayro-syntax uses).
+flate2 = { version = "1", features = ["zlib-rs"] }
+# Writing encrypted files: the ciphers and hashes of pdfrust-annot (one copy
+# in the workspace), random file identifiers, salts and IVs from the
+# operating system (getrandom 0.3 is in the tree already), and NFKC for
+# AES-256 passwords (icu_normalizer is in the tree through pdfrust-annot).
+pdfrust-annot = { path = "../pdfrust-annot" }
+getrandom = "0.3"
+icu_normalizer = "2"
+# Redaction: glyph codes, widths and CMaps of every font kind (the vendored
+# hayro-font), and rasterizing pages that cannot be rewritten safely (hayro,
+# already built for pdfrust-cli; its default features embed the standard
+# fonts and CMaps).
+hayro-font = "0.5"
+hayro.workspace = true
+
+# Images for new pages and stamps (PNG decoding) and image export.
+png.workspace = true
+# Text exports (structure tree, page text) and SVG export of pages
+# (pdfrust-scene's display lists).
+pdfrust-scene.workspace = true
+
+[dev-dependencies]
+pdfrust-core.workspace = true
+pdfrust-scene.workspace = true

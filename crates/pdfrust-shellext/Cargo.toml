@@ -1,0 +1,27 @@
+[package]
+name = "pdfrust-shellext"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Windows Explorer thumbnail provider and preview handler for PDF files (pdfrust_shell.dll)"
+
+# An in-process COM server: Explorer's thumbnail host, prevhost.exe and
+# dllhost.exe load it. The workspace profiles apply (release / dist); they
+# keep `panic = "unwind"`, which the `catch_unwind` at every COM boundary
+# relies on (with "abort" a malformed PDF would take the host process down).
+[lib]
+name = "pdfrust_shell"
+# `rlib` too only so that `cargo test` builds the DLL for the in-process
+# test (tests/inproc.rs loads it with LoadLibrary; it does not link it).
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
+[dependencies]
+# CPU renderer (the same one the app's side-panel thumbnails use; shares the
+# vendored hayro-syntax / hayro-interpret). No GPU, no pdfrust-scene (which
+# would pull in wgpu).
+hayro.workspace = true
+# hayro-interpret / hayro-syntax use rayon for large images; every render
+# runs in a one-thread pool that is joined before the call returns, so no
+# rayon thread outlives a COM call (see `render::isolated`).
+rayon.workspace = true

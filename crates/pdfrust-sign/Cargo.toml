@@ -1,0 +1,32 @@
+[package]
+name = "pdfrust-sign"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Finds and verifies the digital signatures of a PDF (CMS / PAdES), pure Rust"
+
+[dependencies]
+hayro-syntax.workspace = true
+# Cryptography only (RustCrypto, pure Rust). CMS and X.509 structures are
+# read by the small lenient DER reader in `asn1.rs` (exact signed bytes, BER
+# lengths of real-world signers).
+sha1 = { version = "0.10", default-features = false, features = ["std", "oid"] }
+sha2 = { version = "0.10", default-features = false, features = ["std", "oid"] }
+rsa = { version = "0.9", default-features = false, features = ["std", "u64_digit"] }
+p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+p384 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+# Signing (sigfield.rs): the handwritten-signature image of a visible
+# signature (PNG decoding) and compressed streams; both already in the tree
+# (the workspace's png, the flate2 build pdfrust-annot uses).
+png.workspace = true
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+# Visible signature text in any script: pdfrust-annot's font service
+# (system TrueType subsets embedded as Type0 / Identity-H). pdfrust-annot
+# does not depend on this crate.
+pdfrust-annot = { path = "../pdfrust-annot" }
+
+[dev-dependencies]
+# Reading the text of visible signatures back (tests only).
+pdfrust-scene.workspace = true
+# Encrypting test documents (tests only).
+pdfrust-edit.workspace = true
