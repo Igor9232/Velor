@@ -31,9 +31,9 @@ windows = { version = "0.62.2", features = [
     "System_UserProfile",
     "Win32_System_WinRT",
 ] }
-windows-core = "0.62.2"
-windows-future = "0.3.2"
-windows-collections = "0.3.2"
+windows-core = "0.100.0"
+windows-future = "0.100.0"
+windows-collections = "0.100.0"
 
 [dev-dependencies]
 # Glyph outlines of an installed font, for test pages with known text
