@@ -79,11 +79,11 @@ fn read_section(data: &[u8], off: usize) -> Option<Section> {
                 break;
             }
             let (Some(first), Some(count)) = (read_int(&mut r), read_int(&mut r)) else { break };
-            if first < 0 || count < 0 || first + count > u32::MAX as i64 {
+            let Some(last) = first.checked_add(count).filter(|&l| first >= 0 && count >= 0 && l <= u32::MAX as i64) else {
                 break;
-            }
+            };
             if count > 0 {
-                end = end.max((first + count) as u32);
+                end = end.max(last as u32);
             }
             let mut ok = true;
             for _ in 0..count {
@@ -461,6 +461,16 @@ pub fn pdf_date(secs: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A subsection header near i64::MAX (found by the annot_text fuzzer):
+    /// no overflow, the section is just not read.
+    #[test]
+    fn huge_subsection_numbers_do_not_overflow() {
+        for head in ["9223372036854775807 1", "1 9223372036854775807", "9223372036854775000 9223372036854775000"] {
+            let data = format!("xref\n{head}\n0000000000 65535 f \ntrailer\n<< /Size 1 >>\n");
+            let _ = read_section(data.as_bytes(), 0);
+        }
+    }
 
     #[test]
     fn dates() {
