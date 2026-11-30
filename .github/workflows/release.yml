@@ -152,7 +152,7 @@ jobs:
     permissions:
       contents: write # create the draft release only
     steps:
-      - uses: actions/download-artifact@v4.3.0 # pin to a commit SHA before first use
+      - uses: actions/download-artifact@v8.0.2 # pin to a commit SHA before first use
         with:
           name: release-${{ needs.build.outputs.version }}
           path: release
