@@ -3,6 +3,7 @@ name = "pdfrust-sign"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 description = "Finds and verifies the digital signatures of a PDF (CMS / PAdES), pure Rust"
 
 [dependencies]

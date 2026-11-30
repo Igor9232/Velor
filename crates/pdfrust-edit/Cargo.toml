@@ -3,6 +3,7 @@ name = "pdfrust-edit"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 
 # Page-level document tools (extract, split, merge, delete, insert, rotate):
 # read with hayro-syntax, write new PDF files. Used by pdfrust-cli and

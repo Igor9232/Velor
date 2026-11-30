@@ -17,6 +17,9 @@ unmaintained = "workspace"
 ignore = [
     # Add advisories here only with a reason and a review date, e.g.
     # { id = "RUSTSEC-0000-0000", reason = "not reachable: ...; review 2027-01" },
+    { id = "RUSTSEC-2023-0071", reason = "rsa 0.9 (Marvin timing side channel): pdfrust-sign signs and verifies locally, no network-observable RSA decryption/signing oracle; no fixed 0.9 release, move to rsa 0.10 when it is stable; review 2027-03" },
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 via elliptic-curve 0.13 (p256/p384): local ECDSA signing and verification of public data (update manifests, PDF signatures), no remote timing oracle; fixed by the p256/p384 0.14 upgrade; review 2027-03" },
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser unmaintained: only via winit's sctk-adwaita (Linux window decorations, not built for Windows) the pdfrust-cli test-data generator and pdfrust-ocr tests; review when winit drops it, 2027-03" },
 ]
 
 [licenses]

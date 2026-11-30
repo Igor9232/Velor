@@ -3,6 +3,7 @@ name = "pdfrust-annot"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 
 # Annotations, form filling and saving as an incremental update (pure Rust:
 # objects are read with hayro-syntax and written by a small serializer).

@@ -3,6 +3,7 @@ name = "pdfrust-shellext"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 description = "Windows Explorer thumbnail provider and preview handler for PDF files (pdfrust_shell.dll)"
 
 # An in-process COM server: Explorer's thumbnail host, prevhost.exe and

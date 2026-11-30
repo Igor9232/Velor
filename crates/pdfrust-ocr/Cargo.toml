@@ -3,6 +3,7 @@ name = "pdfrust-ocr"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 
 # OCR for scanned PDFs with the recognizer built into Windows 10/11
 # (Windows.Media.Ocr: no model downloads, the installed language packs).
