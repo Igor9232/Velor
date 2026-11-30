@@ -1,0 +1,197 @@
+DRAFT — have this reviewed by a lawyer before v1.0
+NACRT — prije inačice 1.0 dati na pregled odvjetniku
+
+LICENCNI UGOVOR S KRAJNJIM KORISNIKOM ZA VELOR
+
+Copyright © 2026 Igor Lihtar
+
+Ovaj licencni ugovor s krajnjim korisnikom („Ugovor“) sklapa se između
+vas i nositelja autorskog prava na Velor navedenog u gornjem retku
+o autorskom pravu („mi“). Odnosi se na program Velor za Windows
+(Velor.exe, pdfrust_shell.dll i datoteke koje dolaze s njima) u svim
+izdanjima i inačicama koje objavljujemo („Velor“). Ako se s Ugovorom ne
+slažete, nemojte koristiti Velor. Ako Velor koristite za neku
+organizaciju, Ugovor prihvaćate u ime te organizacije.
+
+Ništa u ovom Ugovoru ne ograničava prava koja vam daju prisilni propisi,
+osobito kao potrošaču u Europskoj uniji.
+
+
+1. BESPLATNO KORIŠTENJE
+
+Velor se daje besplatno, sa svim značajkama koje ima. Smijete ga
+koristiti u osobne i u poslovne svrhe, na neograničenom broju računala,
+bez licencnog ključa i bez korisničkog računa.
+
+Ako ikad ponudimo plaćena izdanja ili plaćene značajke, za njih će
+vrijediti posebni uvjeti. Oni vam neće oduzeti ono što vam ovaj Ugovor
+dopušta s inačicama Velora koje već imate.
+
+
+2. TVRTKE: LICENCIRANJE ENGINEA I RAZVOJ PO NARUDŽBI
+
+Ovaj Ugovor odnosi se na korištenje programa Velor. Njime se ne
+licencira Velorov izvorni kod ni njegov engine za prikaz za ugradnju u
+druge programe. Ako želite Velorov engine ugraditi u vlastiti proizvod
+ili trebate značajke, integracije ili podršku po narudžbi, to se uređuje
+posebnim pisanim ugovorom s nama (vidi točku 11).
+
+
+3. ŠTO NIJE DOPUŠTENO
+
+Osim ako to dopušta ovaj Ugovor ili prisilni propis, ne smijete:
+
+  * prodavati, iznajmljivati, davati u zakup, posuđivati ni
+    podlicencirati Velor niti drugima distribuirati njegove kopije
+    (uputite ih na službeno preuzimanje);
+
+  * mijenjati Velor ni provoditi obrnuti inženjering, dekompilirati ga
+    ili rastavljati, osim u mjeri u kojoj to zakon dopušta neovisno
+    o ovom Ugovoru: u Europskoj uniji prema člancima 5. stavku 3. i 6.
+    Direktive 2009/24/EZ (promatranje, proučavanje i ispitivanje
+    programa te dekompiliranje radi dobivanja podataka potrebnih za
+    interoperabilnost s drugim programom, pod ondje navedenim uvjetima)
+    i nacionalnim propisima kojima su preneseni, uključujući hrvatski
+    Zakon o autorskom pravu i srodnim pravima;
+
+  * uklanjati ili mijenjati obavijesti o autorskom pravu, žigovima ili
+    licencama u Veloru.
+
+
+4. VLASNIŠTVO
+
+Velor se licencira, a ne prodaje. Mi i naši davatelji licenci zadržavamo
+sva prava na Velor koja vam ovaj Ugovor izričito ne daje. „Velor“ i logo
+Velora naše su oznake. Dokumenti koje Velorom otvarate, izrađujete ili
+mijenjate vaši su; na njima ne polažemo nikakva prava.
+
+
+5. KOMPONENTE TREĆIH STRANA
+
+Velor sadrži komponente otvorenog koda (biblioteke, fontove, profile boja
+i kod iz drugih projekata). Svaka se koristi pod vlastitom licencom,
+navedenom s punim tekstom u datoteci THIRD-PARTY-NOTICES.txt uz
+Velor.exe i u programu pod O Veloru > Licence otvorenog koda. Te
+komponente uređuju te licence, a ne ovaj Ugovor, i ništa u ovom Ugovoru
+ne ograničava prava koja vam one daju.
+
+
+6. PRIVATNOST I PRISTUP MREŽI
+
+Velor radi bez internetske veze. Nema telemetrije, analitike, oglasa ni
+korisničkog računa i nikad nikamo ne šalje vaše dokumente. Vaše
+postavke, popis nedavnih dokumenata, pregledi stranica, zapisnici,
+datoteke o rušenju programa i eventualni licencni ključ ostaju na vašem računalu
+(u mapi %LOCALAPPDATA%\Velor, osim ako ih premjestite); deinstalacija ih
+može izbrisati.
+
+Velor se na internet spaja samo u ovim slučajevima:
+
+  a) Provjera ažuriranja. U inačici koja ima izvor ažuriranja (službena
+     izdanja ga imaju) provjera je isključena dok je ne odaberete;
+     čarobnjak pri prvom pokretanju nudi automatsku provjeru, unaprijed
+     označenu, a izbor se u svakom trenutku mijenja u Postavke >
+     Ažuriranja. Provjera se sastoji od dva HTTPS GET zahtjeva za male
+     statične datoteke s adrese ažuriranja prikazane u programu, za
+     službena izdanja
+     https://github.com/Igor9232/Velor/releases/latest/download/ :
+     „stable.json“ (potpisani podaci o ažuriranju) i „stable.json.sig“
+     (njihov potpis), odnosno „beta.json“ i „beta.json.sig“ na kanalu
+     beta. GitHub ih može preusmjeriti na svoje poslužitelje za
+     preuzimanje. Zahtjevi ne sadrže nikakav identifikator ni podatke
+     o vama, vašem računalu ili vašim dokumentima; kao i svaki HTTPS
+     zahtjev otkrivaju vašu IP adresu, a zaglavlje User-Agent navodi
+     Velor i njegovu inačicu. Na ono što GitHub bilježi primjenjuje se
+     GitHubova izjava o privatnosti. Automatska provjera pokreće se
+     nekoliko sekundi nakon pokretanja Velora (ne ponovno unutar minute
+     od zadnje provjere), svakih 10 minuta dok je otvoren i kad njegov
+     prozor dođe u prvi plan (ne unutar 2 minute od zadnje provjere);
+     ne dok je povijest isključena, osim ako i to dopustite. Provjera na
+     zahtjev pokreće se samo kad kliknete Provjeri ažuriranja.
+
+     Kad se pronađe nova inačica, ništa se ne preuzima dok ne kliknete
+     Preuzmi ili Ažuriraj sada. Velor tada preuzima datoteku navedenu
+     u potpisanim podacima o ažuriranju (za službena izdanja s GitHuba),
+     provjerava njezinu veličinu i kontrolni zbroj SHA-256 prema tim
+     podacima te njezin potpis koda, ako ga ima, a instalirani program
+     zamjenjuje tek kad kliknete Ažuriraj i ponovno pokreni
+     (instalacijski paket samo se sprema u mapu Preuzimanja, da ga vi
+     pokrenete). Bilješke o izdanju otvaraju se u web-pregledniku samo
+     kad ih kliknete.
+
+  b) Digitalni potpisi. Mrežna provjera potpisa (podaci o opozivu poput
+     OCSP-a i CRL-ova, certifikati izdavatelja, pouzdani popisi EU-a)
+     pokreće se samo ako je uključite u postavkama ili pokrenete radnju
+     za koju je navedeno da se spaja na mrežu; vremenski žig dohvaća se
+     samo kad potpisujete s poslužiteljem vremenskih žigova. Ti zahtjevi
+     idu poslužiteljima navedenima u certifikatima ili onima koje vi
+     odaberete i sadrže ono što ti protokoli traže (primjerice serijske
+     brojeve certifikata ili sažetak potpisa koji se vremenski žigosa),
+     nikad sam dokument.
+
+  c) Poveznice. Web-poveznica u dokumentu ili poveznica u Velorovim
+     dijalozima otvara se u web-pregledniku tek kad je potvrdite ili
+     kliknete.
+
+Velor koristi značajke sustava Windows koje mogu imati vlastite uvjete
+privatnosti (primjerice prepoznavanje teksta i čitanje naglas, koji rade
+lokalno).
+
+
+7. JAMSTVO
+
+Velor Free daje se besplatno, „kakav jest“, bez ikakvog jamstva, u mjeri
+u kojoj to zakon dopušta.
+
+U cijelosti vrijede zakonska prava koja imate kao potrošač (u Europskoj uniji uključujući usklađenost digitalnog sadržaja
+prema Direktivi (EU) 2019/770 i nacionalnim propisima kojima je
+prenesena). Izvan tih prava i u mjeri u kojoj zakon dopušta, ne jamčimo
+da je Velor bez pogrešaka ni da odgovara određenoj namjeni.
+
+Prije nego što se na njih oslonite, provjerite rezultate važnog posla,
+osobito zacrnjivanja (redakcije), potpisivanja, šifriranja, pretvorbe,
+OCR-a i ispisa, i čuvajte kopije svojih dokumenata.
+
+
+8. OGRANIČENJE ODGOVORNOSTI
+
+U mjeri u kojoj zakon dopušta, ne odgovaramo za neizravnu ili
+posljedičnu štetu, izmaklu dobit ni gubitak ili oštećenje podataka, a
+naša ukupna odgovornost po ovom Ugovoru ograničena je na iznos koji ste
+nam platili za Velor (budući da je Velor besplatan: nula).
+
+Ta se ograničenja ne primjenjuju na odgovornost za namjeru ili krajnju
+nepažnju, za smrt ili tjelesnu ozljedu ni ondje gdje prisilni propisi
+ne dopuštaju ograničenje odgovornosti (primjerice prema Zakonu
+o obveznim odnosima ili propisima o zaštiti potrošača vaše zemlje).
+
+
+9. TRAJANJE I PRESTANAK
+
+Ovaj Ugovor vrijedi dok koristite Velor. Prestaje sam od sebe ako ga
+bitno povrijedite i povredu ne otklonite u roku od 30 dana od naše
+obavijesti; tada morate prestati koristiti Velor. Odjeljci 4., 5., 7., 8. i 10. vrijede i nakon prestanka.
+
+
+10. MJERODAVNO PRAVO
+
+Na ovaj Ugovor primjenjuje se pravo Republike Hrvatske, bez Konvencije
+UN-a o ugovorima o međunarodnoj prodaji robe. Ako ste potrošač,
+zadržavate i zaštitu prisilnih propisa zemlje u kojoj živite i možete
+pokrenuti postupak pred njezinim sudovima. Inače su nadležni sudovi
+prema našem sjedištu u Hrvatskoj.
+
+Ako je neka odredba ovog Ugovora ništetna, ostatak ostaje na snazi,
+a ništetna se odredba zamjenjuje valjanom koja je njezinoj svrsi
+najbliža. Nova inačica Velora može doći s novom inačicom ovog Ugovora,
+koja se tada primjenjuje na tu inačicu.
+
+
+11. KONTAKT
+
+support@voidown.com
+https://velor.voidown.com
+
+Engleska inačica ovog Ugovora nalazi se u datoteci EULA.txt. Ako se
+razlikuju, prednost ima engleska inačica, osim ako zakon nalaže
+primjenu hrvatske.

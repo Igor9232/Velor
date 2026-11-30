@@ -1,0 +1,189 @@
+DRAFT — have this reviewed by a lawyer before v1.0
+
+VELOR END USER LICENSE AGREEMENT
+
+Copyright © 2026 Igor Lihtar
+
+This End User License Agreement (the "Agreement") is between you and the
+copyright holder of Velor named in the copyright line above ("we", "us").
+It covers the Velor program for Windows (Velor.exe, pdfrust_shell.dll and
+the files that come with them) in every edition and version we publish
+("Velor"). If you do not agree to it, do not use Velor. If you use Velor
+for an organisation, you accept this Agreement for that organisation.
+
+Nothing in this Agreement limits the rights that mandatory law gives you,
+in particular as a consumer in the European Union.
+
+
+1. FREE OF CHARGE
+
+Velor is provided free of charge, with every feature it has. You may use
+it for personal and for commercial purposes, on any number of computers,
+without a license key or an account.
+
+If we ever offer paid editions or paid features, they will come with
+their own terms. They will not take away what this Agreement lets you do
+with the versions of Velor you already have.
+
+
+2. COMPANIES: ENGINE LICENSING AND CUSTOM WORK
+
+This Agreement covers using the Velor program. It does not license
+Velor's source code or its rendering engine for use inside other
+software. If you want to build Velor's engine into your own product, or
+need custom features, integrations or support, that is done under a
+separate written agreement with us (see section 11).
+
+
+3. WHAT YOU MAY NOT DO
+
+Except as this Agreement or mandatory law allows, you may not:
+
+  * sell, rent, lease, lend or sublicense Velor, or distribute copies of
+    it to others (point them to the official download instead);
+
+  * modify Velor, or reverse engineer, decompile or disassemble it, except
+    to the extent the law permits this regardless of this Agreement: in
+    the European Union, Articles 5(3) and 6 of Directive 2009/24/EC
+    (observing, studying and testing the program, and decompiling it to
+    obtain the information needed for interoperability with another
+    program, under the conditions stated there) and the national laws
+    that implement them, including the Croatian Copyright and Related
+    Rights Act;
+
+  * remove or change copyright, trademark or license notices in Velor.
+
+
+4. OWNERSHIP
+
+Velor is licensed, not sold. We and our licensors keep all rights in
+Velor that this Agreement does not expressly give you. "Velor" and the
+Velor logo are our marks. The documents you open, create or change with
+Velor are yours; we claim no rights in them.
+
+
+5. THIRD-PARTY COMPONENTS
+
+Velor includes open-source components (libraries, fonts, colour profiles
+and code from other projects). Each is used under its own license, listed
+with its full text in THIRD-PARTY-NOTICES.txt next to Velor.exe and in
+the program under About Velor > Open-source licenses. Those licenses, not
+this Agreement, govern those components, and nothing in this Agreement
+limits the rights they give you.
+
+
+6. PRIVACY AND NETWORK ACCESS
+
+Velor works offline. It has no telemetry, no analytics, no advertising
+and no account, and it never sends your documents anywhere. Your
+settings, the list of recent documents, page previews, logs, crash dumps
+and any license key stay on your computer (in %LOCALAPPDATA%\Velor,
+unless you move them); uninstalling can delete them.
+
+Velor connects to the internet only in these cases:
+
+  a) The update check. In a build that has an update source (official
+     releases do), checking is off until you choose it; the first-run
+     setup offers automatic checks, ticked, and Settings > Updates
+     changes the choice at any time. A check is two HTTPS GET requests
+     for small static files from the update address shown in the
+     program, for official releases
+     https://github.com/Igor9232/Velor/releases/latest/download/ :
+     "stable.json" (the signed update information) and
+     "stable.json.sig" (its signature), or "beta.json" and
+     "beta.json.sig" on the beta channel. GitHub may redirect them to
+     its download servers. The requests carry no identifier and no
+     information about you, your computer or your documents; like every
+     HTTPS request they show your IP address, and a User-Agent header
+     names Velor and its version. GitHub's privacy statement applies to
+     what GitHub logs. Automatic checks run a few seconds after Velor
+     starts (not again within a minute of the last check), every
+     10 minutes while it is open, and when its window comes to the
+     front (not within 2 minutes of the last check); not while history
+     is switched off, unless you allow that too. Checks on request run
+     only when you click Check for updates.
+
+     When a new version is found, nothing is downloaded until you click
+     Download or Update now. Velor then downloads the file named in the
+     signed update information (for official releases, from GitHub),
+     checks its size and SHA-256 checksum against that information and
+     its code signature, if it has one, and replaces the installed
+     program only when you click Update and restart (an installer
+     package is only saved to your Downloads folder, for you to run).
+     Release notes open in your web browser only when you click them.
+
+  b) Digital signatures. Online validation of signatures (revocation
+     data such as OCSP and CRLs, issuer certificates, the EU trusted
+     lists) runs only if you switch it on in the settings or start an
+     action that says it goes online; time-stamping runs only when you
+     sign with a time-stamping server. These requests go to the servers
+     named in the certificates or chosen by you and contain what those
+     protocols need (for example certificate serial numbers, or a hash
+     of the signature to be time-stamped), never the document.
+
+  c) Links. A web link in a document, or a link in Velor's own dialogs,
+     opens in your web browser only after you confirm or click it.
+
+Velor uses features of Windows that may have their own privacy terms
+(for example text recognition and read-aloud, which run locally).
+
+
+7. WARRANTY
+
+Velor Free is provided free of charge, "as is", without any warranty, to
+the extent the law allows.
+
+The statutory rights you have as a consumer (in the European
+Union, including the conformity of digital content under
+Directive (EU) 2019/770 and the national laws implementing it) apply in
+full. Beyond those rights, and to the extent the law allows, we give no
+warranty that Velor is free of errors or suits a particular purpose.
+
+Check the results of important work before you rely on them, in
+particular redaction, signing, encryption, conversion, OCR and print
+output, and keep copies of your documents.
+
+
+8. LIMITATION OF LIABILITY
+
+To the extent the law allows, we are not liable for indirect or
+consequential damage, loss of profit, or loss or corruption of data, and
+our total liability under this Agreement is limited to the amount you
+paid us for Velor (as Velor is free of charge: zero).
+
+These limits do not apply to liability for intent or gross negligence,
+for death or personal injury, or where mandatory law does not allow
+liability to be limited (for example under the Croatian Civil
+Obligations Act or the consumer protection law of your country).
+
+
+9. TERM AND TERMINATION
+
+This Agreement applies for as long as you use Velor. It ends
+automatically if you materially breach it and do not put the breach
+right within 30 days of our notice; you must then stop using Velor. Sections 4, 5, 7, 8 and 10 survive its end.
+
+
+10. GOVERNING LAW
+
+This Agreement is governed by the law of the Republic of Croatia,
+excluding the UN Convention on Contracts for the International Sale of
+Goods. If you are a consumer, you also keep the protection of the
+mandatory law of the country where you live, and you may bring
+proceedings in its courts. Otherwise, the courts competent for our
+registered seat in Croatia have jurisdiction.
+
+If a provision of this Agreement is invalid, the rest remains in force,
+and the invalid provision is replaced by a valid one that comes as close
+as possible to its purpose. A new version of Velor may come with a new
+version of this Agreement, which then applies to that version.
+
+
+11. CONTACT
+
+support@voidown.com
+https://velor.voidown.com
+
+The Croatian version of this Agreement is in EULA-hr.txt. If the two
+differ, the English version prevails, except where the law requires the
+Croatian version to apply.

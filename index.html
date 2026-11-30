@@ -4,20 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Velor 0.2.2 · GPU PDF reader, editor and CMYK prepress for Windows</title>
-<meta name="description" content="A native Windows PDF reader, editor and CMYK prepress studio built from scratch in Rust with Vello compute shaders. 34 MB, 100% offline, one-time license.">
+<meta name="description" content="A native Windows PDF reader, editor and CMYK prepress studio built from scratch in Rust with Vello compute shaders. 34 MB, free, no telemetry, no account.">
 <link rel="canonical" href="https://velor.voidown.com/">
 <meta name="theme-color" content="#F3F0E8">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Velor · PDF software that treats your GPU like a GPU">
-<meta property="og:description" content="Native Windows PDF reader, editor and CMYK prepress studio in pure Rust. 479 Mpx in 85 ms, 240 Hz scrolling, never touches the network.">
+<meta property="og:description" content="Native Windows PDF reader, editor and CMYK prepress studio in pure Rust. 479 Mpx in 85 ms, 240 Hz scrolling, free, no telemetry.">
 <meta property="og:url" content="https://velor.voidown.com/">
 <meta property="og:image" content="https://velor.voidown.com/assets/demo-poster.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="assets/logo.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/Archivo-VF.woff2" crossorigin>
 <link rel="preload" as="image" href="assets/demo-poster.jpg">
 <script>
   (function () {
@@ -29,6 +27,10 @@
   })();
 </script>
 <style>
+/* Fonts served from this site (no third-party requests); OFL-1.1, see assets/fonts/OFL.txt */
+@font-face { font-family: "Archivo"; src: url("assets/fonts/Archivo-VF.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-style: normal; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("assets/fonts/IBMPlexMono-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("assets/fonts/IBMPlexMono-Medium.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
 :root {
   --paper: #F3F0E8;
   --paper-deep: #EAE6DC;
@@ -518,7 +520,7 @@ h3 { font-size: 23px; line-height: 1.15; font-weight: 650; font-variation-settin
     <nav class="nav" aria-label="Sections">
       <a href="#engine"><b>01</b><span class="l-en">Engine</span><span class="l-hr">Motor</span></a>
       <a href="#toolkit"><b>02</b><span class="l-en">Toolkit</span><span class="l-hr">Alati</span></a>
-      <a href="#licensing"><b>03</b><span class="l-en">Licensing</span><span class="l-hr">Licenciranje</span></a>
+      <a href="#licensing"><b>03</b><span class="l-en">Free</span><span class="l-hr">Besplatno</span></a>
       <a href="#verification"><b>04</b><span class="l-en">Verification</span><span class="l-hr">Provjera</span></a>
     </nav>
     <div class="lang" role="group" aria-label="Language / Jezik">
@@ -557,8 +559,8 @@ h3 { font-size: 23px; line-height: 1.15; font-weight: 650; font-variation-settin
         </h1>
 
         <p class="hero-sub">
-          <span class="l-en">A native Windows reader, editor, and CMYK prepress studio built from scratch in Rust with Vello compute shaders. Opens 479 Mpx print banners in 85 ms, scrolls 182k-vector sheets at 240 Hz, and never touches the network.</span>
-          <span class="l-hr">Nativni Windows čitač, uređivač i CMYK prepress studio napisan od nule u Rustu s Vello compute shaderima. Otvara tiskarski roll-up od 479 Mpx za 85 ms, klizi kroz 182k vektora na 240 Hz i nikad ne šalje podatke na internet.</span>
+          <span class="l-en">A native Windows reader, editor, and CMYK prepress studio built from scratch in Rust with Vello compute shaders. Opens 479 Mpx print banners in 85 ms, scrolls 182k-vector sheets at 240 Hz. Free, with every tool, and your documents never leave your PC.</span>
+          <span class="l-hr">Nativni Windows čitač, uređivač i CMYK prepress studio napisan od nule u Rustu s Vello compute shaderima. Otvara tiskarski roll-up od 479 Mpx za 85 ms, klizi kroz 182k vektora na 240 Hz. Besplatan, sa svim alatima, a tvoji dokumenti nikad ne napuštaju računalo.</span>
         </p>
 
         <div class="hero-dl">
@@ -770,7 +772,7 @@ h3 { font-size: 23px; line-height: 1.15; font-weight: 650; font-variation-settin
       <div class="matrix c-full">
         <article class="disc">
           <h3><span class="l-en">Reader</span><span class="l-hr">Čitač</span></h3>
-          <p class="tier-tag"><i class="sq free"></i><span class="l-en">Velor Free · free forever</span><span class="l-hr">Velor Free · besplatno zauvijek</span></p>
+          <p class="tier-tag"><i class="sq free"></i><span class="l-en">Reading · free</span><span class="l-hr">Čitanje · besplatno</span></p>
           <ul>
             <li><span class="l-en">240 Hz GPU scroll &amp; zoom</span><span class="l-hr">GPU scroll i zum na 240 Hz</span></li>
             <li><span class="l-en">Tabs &amp; session restore</span><span class="l-hr">Kartice i vraćanje sesije</span></li>
@@ -786,7 +788,7 @@ h3 { font-size: 23px; line-height: 1.15; font-weight: 650; font-variation-settin
         </article>
         <article class="disc">
           <h3><span class="l-en">Editor &amp; Security</span><span class="l-hr">Uređivanje i sigurnost</span></h3>
-          <p class="tier-tag"><i class="sq pro"></i>Velor Pro</p>
+          <p class="tier-tag"><i class="sq pro"></i><span class="l-en">Editing &amp; security · free</span><span class="l-hr">Uređivanje i sigurnost · besplatno</span></p>
           <ul>
             <li><span class="l-en">Direct in-place text &amp; image editing</span><span class="l-hr">Izravno uređivanje teksta i slika na mjestu</span></li>
             <li><span class="l-en">Visual Page Organizer: merge, split, extract, crop, resize, watermarks, Bates, bookmarks</span><span class="l-hr">Vizualni organizator stranica: spajanje, dijeljenje, izdvajanje, obrezivanje, promjena veličine, vodeni žigovi, Bates, knjižne oznake</span></li>
@@ -802,7 +804,7 @@ h3 { font-size: 23px; line-height: 1.15; font-weight: 650; font-variation-settin
         </article>
         <article class="disc">
           <h3><span class="l-en">Print Production</span><span class="l-hr">Tiskarska priprema</span></h3>
-          <p class="tier-tag"><i class="sq studio"></i>Velor Studio</p>
+          <p class="tier-tag"><i class="sq studio"></i><span class="l-en">Print production · free</span><span class="l-hr">Tiskarska priprema · besplatno</span></p>
           <ul>
             <li><span class="l-en">Output Preview with individual CMYK + spot plates</span><span class="l-hr">Output Preview sa zasebnim CMYK i spot separacijama</span></li>
             <li><span class="l-en">Overprint simulation</span><span class="l-hr">Simulacija pretiska (overprint)</span></li>
@@ -850,123 +852,32 @@ h3 { font-size: 23px; line-height: 1.15; font-weight: 650; font-variation-settin
     </div>
   </section>
 
-  <!-- ============ 03 / LICENSING ============ -->
+  <!-- ============ 03 / FREE ============ -->
   <section class="wrap" id="licensing" aria-labelledby="licensing-h">
     <div class="sec grid">
-      <div class="sec-head"><span class="sec-no">03</span><span class="sec-name">/ <span class="l-en">Licensing</span><span class="l-hr">Licenciranje</span></span></div>
+      <div class="sec-head"><span class="sec-no">03</span><span class="sec-name">/ <span class="l-en">Free</span><span class="l-hr">Besplatno</span></span></div>
       <div class="c-text">
-        <h2 id="licensing-h"><span class="l-en">Pay once, own forever.</span><span class="l-hr">Platiš jednom, tvoje je zauvijek.</span></h2>
-        <p class="beta-note">
-          <span class="l-en">Public Beta (v0.2.2): every Free, Pro, and Studio tool is unlocked right now so you can punish Velor with your heaviest production PDFs before paying a cent.</span>
-          <span class="l-hr">Javna beta (v0.2.2): svi alati (Free, Pro i Studio) trenutno su otključani kako bi Velor mogao testirati na svojim najtežim produkcijskim PDF-ovima prije nego potrošiš i jedan cent.</span>
+        <h2 id="licensing-h"><span class="l-en">Free. Every tool. No account.</span><span class="l-hr">Besplatno. Svi alati. Bez računa.</span></h2>
+        <p class="lead">
+          <span class="l-en">Reading, editing, OCR, signing and the full CMYK prepress studio are free for personal and commercial use, on as many PCs as you like. No ads, no watermark, no trial timer, no telemetry.</span>
+          <span class="l-hr">Čitanje, uređivanje, OCR, potpisivanje i cijeli CMYK prepress studio besplatni su za osobnu i poslovnu upotrebu, na koliko god računala želiš. Bez reklama, vodenog žiga, probnog roka i telemetrije.</span>
+        </p>
+        <p class="t-cta" style="margin-top:28px">
+          <a class="btn-buy solid" href="https://github.com/Igor9232/Velor/releases/download/v0.2.2/Velor-0.2.2-x64.exe"><span><span class="l-en">Download Velor 0.2.2, 34 MB</span><span class="l-hr">Preuzmi Velor 0.2.2, 34 MB</span></span></a>
         </p>
       </div>
 
-      <div class="tiers c-full">
-        <div class="tier-labels" aria-hidden="true">
-          <span></span>
-          <span><span class="l-en">Founding Beta price</span><span class="l-hr">Osnivačka beta cijena</span></span>
-          <span><span class="l-en">From v1.0</span><span class="l-hr">Od v1.0</span></span>
-          <span><span class="l-en">Payment</span><span class="l-hr">Plaćanje</span></span>
-          <span><span class="l-en">Updates</span><span class="l-hr">Nadogradnje</span></span>
-          <span><span class="l-en">Includes</span><span class="l-hr">Uključuje</span></span>
-          <span><span class="l-en">Teams</span><span class="l-hr">Timovi</span></span>
-          <span></span>
-        </div>
-
-        <article class="tier">
-          <div class="t-name"><h3>Velor Free</h3><p><i class="sq free"></i><span class="l-en">Reader</span><span class="l-hr">Čitač</span></p></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Founding Beta price</span><span class="l-hr">Osnivačka beta cijena</span></span><span class="price"><span class="l-en">€0</span><span class="l-hr">0 €</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">From v1.0</span><span class="l-hr">Od v1.0</span></span><span class="price-was"><span class="l-en">€0</span><span class="l-hr">0 €</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Payment</span><span class="l-hr">Plaćanje</span></span><span><span class="l-en">None, forever</span><span class="l-hr">Nikakvo, zauvijek</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Updates</span><span class="l-hr">Nadogradnje</span></span><span><span class="l-en">Every free release</span><span class="l-hr">Sva besplatna izdanja</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Includes</span><span class="l-hr">Uključuje</span></span><span><span class="l-en">Personal &amp; commercial reading, basic annotations, forms, full print, signature check.</span><span class="l-hr">Osobno i komercijalno čitanje, osnovni komentari, obrasci, puni ispis, provjera potpisa.</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Teams</span><span class="l-hr">Timovi</span></span><span class="t-small">—</span></div>
-          <div class="t-cta">
-            <a class="btn-buy" href="https://github.com/Igor9232/Velor/releases/download/v0.2.2/Velor-0.2.2-x64.exe">
-              <span><span class="l-en">Download free</span><span class="l-hr">Preuzmi besplatno</span></span>
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 2.5v11M5 9l5 5 5-5M3 17.5h14"/></svg>
-            </a>
-          </div>
-        </article>
-
-        <article class="tier">
-          <div class="t-name"><h3>Velor Pro</h3><p><i class="sq pro"></i><span class="l-en">Editor &amp; Security</span><span class="l-hr">Uređivanje i sigurnost</span></p></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Founding Beta price</span><span class="l-hr">Osnivačka beta cijena</span></span><span class="price"><span class="l-en">€19</span><span class="l-hr">19 €</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">From v1.0</span><span class="l-hr">Od v1.0</span></span><span class="price-was"><span class="l-en">€35</span><span class="l-hr">35 €</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Payment</span><span class="l-hr">Plaćanje</span></span><span><span class="l-en">One-time</span><span class="l-hr">Jednokratno</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Updates</span><span class="l-hr">Nadogradnje</span></span><span><span class="l-en">1 year of updates from v1.0; keep your version forever</span><span class="l-hr">1 godina nadogradnji od v1.0; svoju verziju zadržavaš zauvijek</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Includes</span><span class="l-hr">Uključuje</span></span><span><span class="l-en">All editing, Page Organizer, OCR, redaction, PDF/A, export, compare, PAdES signing.</span><span class="l-hr">Sve uređivanje, Organizator stranica, OCR, redakcija, PDF/A, izvoz, usporedba, PAdES potpisivanje.</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Teams</span><span class="l-hr">Timovi</span></span><span class="t-small">—</span></div>
-          <div class="t-cta">
-            <!-- CHECKOUT_LINK_PRO: replace this mailto with the Pro checkout URL -->
-            <a class="btn-buy solid" href="mailto:support@voidown.com?subject=Velor%20Pro%20Founding%20Beta%20license%20(19%20EUR)">
-              <span><span class="l-en">Buy Velor Pro, €19</span><span class="l-hr">Kupi Velor Pro, 19 €</span></span>
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 10h13M11 5l5 5-5 5"/></svg>
-            </a>
-          </div>
-        </article>
-
-        <article class="tier studio">
-          <div class="t-name"><h3>Velor Studio</h3><p><i class="sq studio"></i><span class="l-en">Print Production</span><span class="l-hr">Tiskarska priprema</span></p></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Founding Beta price</span><span class="l-hr">Osnivačka beta cijena</span></span><span class="price"><span class="l-en">€49</span><span class="l-hr">49 €</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">From v1.0</span><span class="l-hr">Od v1.0</span></span><span class="price-was"><span class="l-en">€99</span><span class="l-hr">99 €</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Payment</span><span class="l-hr">Plaćanje</span></span><span><span class="l-en">One-time</span><span class="l-hr">Jednokratno</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Updates</span><span class="l-hr">Nadogradnje</span></span><span><span class="l-en">1 year of updates from v1.0; keep your version forever</span><span class="l-hr">1 godina nadogradnji od v1.0; svoju verziju zadržavaš zauvijek</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Includes</span><span class="l-hr">Uključuje</span></span><span><span class="l-en">Everything in Pro + full CMYK prepress, ICC soft-proof, calibrated <code>/VP</code> measurement, Preflight &amp; fixups.</span><span class="l-hr">Sve iz Pro + puni CMYK prepress, ICC soft-proof, kalibrirano <code>/VP</code> mjerenje, Preflight i popravci.</span></span></div>
-          <div class="t-cell"><span class="t-lab"><span class="l-en">Teams</span><span class="l-hr">Timovi</span></span><span><span class="l-en">5-seat Studio Team pack: €199 Founding, €399 from v1.0.</span><span class="l-hr">Studio Team paket za 5 mjesta: 199 € osnivačka cijena, 399 € od v1.0.</span></span></div>
-          <div class="t-cta">
-            <!-- CHECKOUT_LINK_STUDIO: replace this mailto with the Studio checkout URL -->
-            <a class="btn-buy solid" href="mailto:support@voidown.com?subject=Velor%20Studio%20Founding%20Beta%20license%20(49%20EUR)">
-              <span><span class="l-en">Buy Velor Studio, €49</span><span class="l-hr">Kupi Velor Studio, 49 €</span></span>
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 10h13M11 5l5 5-5 5"/></svg>
-            </a>
-            <!-- CHECKOUT_LINK_STUDIO_TEAM: replace this mailto with the Studio Team (5 seats) checkout URL -->
-            <a class="btn-buy" href="mailto:support@voidown.com?subject=Velor%20Studio%20Team%20(5%20seats)%20Founding%20Beta%20(199%20EUR)">
-              <span><span class="l-en">Studio Team, 5 seats, €199</span><span class="l-hr">Studio Team, 5 mjesta, 199 €</span></span>
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 10h13M11 5l5 5-5 5"/></svg>
-            </a>
-          </div>
-        </article>
-      </div>
-      <p class="buy-note c-full">
-        <span class="l-en">Until online checkout is live, purchases go through <a href="mailto:support@voidown.com">support@voidown.com</a>.</span>
-        <span class="l-hr">Dok online naplata ne proradi, kupnja ide preko <a href="mailto:support@voidown.com">support@voidown.com</a>.</span>
-      </p>
-
       <div class="fallback c-main">
         <div class="fallback-text">
-          <h3><span class="l-en">Perpetual fallback</span><span class="l-hr">Trajna licenca (perpetual fallback)</span></h3>
+          <h3><span class="l-en">For companies: the engine behind Velor</span><span class="l-hr">Za tvrtke: engine iza Velora</span></h3>
           <p>
-            <span class="l-en">Offline ECDSA P-256 license keys (<code>VELOR1-…</code>). Velor checks the binary's release date — never your system clock, never a license server. Any version built within your update window works permanently, even offline ten years from now.</span>
-            <span class="l-hr">Offline ECDSA P-256 licencni ključevi (<code>VELOR1-…</code>). Velor uspoređuje datum izdanja aplikacije — nikad tvoj sat, nikad udaljeni server. Svaka verzija izdana unutar tvog perioda nadogradnji radi trajno, čak i potpuno offline za deset godina.</span>
+            <span class="l-en">The GPU rendering engine that opens a 479 Mpx banner in 85 ms can be licensed for your own product: document viewers, construction and print workflows, large-scale PDF rendering. I also take custom work: integrations, high-performance Rust and GPU systems, and prepress tooling for print shops.</span>
+            <span class="l-hr">GPU engine koji otvara banner od 479 Mpx za 85 ms može se licencirati za tvoj proizvod: preglednike dokumenata, građevinske i tiskarske procese, renderiranje PDF-ova u velikim količinama. Radim i po narudžbi: integracije, visokoučinkovite sustave u Rustu i na GPU-u te alate za tiskarsku pripremu.</span>
+          </p>
+          <p style="margin-top:16px">
+            <a class="btn-buy" href="mailto:support@voidown.com?subject=Velor%20engine%20%2F%20custom%20work"><span><span class="l-en">Write to support@voidown.com</span><span class="l-hr">Piši na support@voidown.com</span></span></a>
           </p>
         </div>
-        <figure class="fallback-fig">
-          <div class="tline" aria-hidden="true">
-            <div class="tline-win" style="left:6%;width:58%"><span><span class="l-en">your update window, 12 months</span><span class="l-hr">tvoj period nadogradnji, 12 mjeseci</span></span></div>
-            <div class="tline-axis"></div>
-            <span class="tick in" style="left:11%"><b>v1.0</b></span>
-            <span class="tick in" style="left:25%"><b>v1.1</b></span>
-            <span class="tick in" style="left:40%"><b>v1.2</b></span>
-            <span class="tick in" style="left:57%"><b>v1.3</b></span>
-            <span class="tick" style="left:74%"><b>v1.4</b></span>
-            <span class="tick" style="left:90%"><b>v2.0</b></span>
-            <span class="tline-mark" style="left:6%;transform:none"><span class="l-en">key issued</span><span class="l-hr">ključ izdan</span></span>
-            <span class="tline-mark" style="left:64%;transform:translateX(-100%)">updates_until</span>
-          </div>
-          <div class="tline-legend">
-            <span><i class="in"></i><span class="l-en">Released inside the window: works permanently</span><span class="l-hr">Izdano unutar perioda: radi trajno</span></span>
-            <span><i></i><span class="l-en">Released later: optional upgrade</span><span class="l-hr">Izdano kasnije: neobavezna nadogradnja</span></span>
-          </div>
-          <figcaption class="figcap">
-            <b><span class="l-en">Fig. 4</span><span class="l-hr">Sl. 4</span></b>
-            <span>
-              <span class="l-en">Example key with a one-year window; version numbers are illustrative. Velor compares the release date built into each binary with <code>updates_until</code> in your key.</span>
-              <span class="l-hr">Primjer ključa s jednogodišnjim periodom; brojevi verzija su ilustrativni. Velor uspoređuje datum izdanja ugrađen u svaku binarku s poljem <code>updates_until</code> u tvom ključu.</span>
-            </span>
-          </figcaption>
-        </figure>
       </div>
     </div>
   </section>
@@ -1033,22 +944,22 @@ h3 { font-size: 23px; line-height: 1.15; font-weight: 650; font-variation-settin
             <div class="a">
               <p><span class="l-en">Your documents never do. There is no telemetry, no account and no cloud, and the PDF reader contains no HTTP client crates at all: they are banned at build time in <code>deny.toml</code>.</span>
               <span class="l-hr">Tvoji dokumenti nikad. Nema telemetrije, računa ni oblaka, a PDF čitač nema nijedan HTTP klijentski crate: zabranjeni su već pri izgradnji u <code>deny.toml</code>.</span></p>
-              <p><span class="l-en">The one request Velor can make is the update check, which you choose in the first-run Setup or in Settings: an HTTPS GET of a signed manifest through Windows' own WinHTTP, with no identifiers and no version number in the request.</span>
-              <span class="l-hr">Jedini zahtjev koji Velor može poslati je provjera ažuriranja, koju biraš pri prvom pokretanju ili u Postavkama: HTTPS GET potpisanog manifesta preko Windowsovog WinHTTP-a, bez identifikatora i bez broja verzije u zahtjevu.</span></p>
+              <p><span class="l-en">Apart from that, the one request Velor makes by itself is the update check, which you choose in the first-run Setup or in Settings: an HTTPS GET of a signed manifest through Windows' own WinHTTP, with no identifiers and no version number in the request. Online signature checks (revocation data, issuer certificates, EU trusted lists) and time-stamps run only when you turn them on or ask for them, and send what those protocols need, never the document.</span>
+              <span class="l-hr">Osim toga, jedini zahtjev koji Velor šalje sam od sebe je provjera ažuriranja, koju biraš pri prvom pokretanju ili u Postavkama: HTTPS GET potpisanog manifesta preko Windowsovog WinHTTP-a, bez identifikatora i bez broja verzije u zahtjevu. Mrežna provjera potpisa (podaci o opozivu, certifikati izdavatelja, pouzdani popisi EU-a) i vremenski žigovi rade samo kad ih uključiš ili zatražiš i šalju ono što ti protokoli traže, nikad sam dokument.</span></p>
             </div>
           </details>
           <details>
-            <summary><span class="q-no">Q3</span><span><span class="l-en">What happens after 1 year?</span><span class="l-hr">Što se događa nakon godinu dana?</span></span><i class="pm" aria-hidden="true"></i></summary>
+            <summary><span class="q-no">Q3</span><span><span class="l-en">Is it really free? What is the catch?</span><span class="l-hr">Je li stvarno besplatno? Gdje je kvaka?</span></span><i class="pm" aria-hidden="true"></i></summary>
             <div class="a">
-              <p><span class="l-en">Nothing stops working. Every version released inside your update window keeps working with your key permanently, offline, on any date. If you later want a version released after your window, you can extend updates at a discount, or stay on your version with no obligation.</span>
-              <span class="l-hr">Ništa ne prestaje raditi. Svaka verzija izdana unutar tvog perioda nadogradnji trajno radi s tvojim ključem, offline, na bilo koji datum. Ako kasnije poželiš verziju izdanu nakon tog perioda, nadogradnje možeš produžiti uz popust ili ostati na svojoj verziji bez ikakve obveze.</span></p>
+              <p><span class="l-en">There is none for you. Velor is free with every tool, for commercial use too. It is also the public proof of an engine that companies can license, and of the custom work I do; that is where the money comes from.</span>
+              <span class="l-hr">Za tebe je nema. Velor je besplatan sa svim alatima, i za poslovnu upotrebu. Ujedno je javni dokaz enginea koji tvrtke mogu licencirati i posla koji radim po narudžbi; odatle dolazi novac.</span></p>
             </div>
           </details>
           <details>
             <summary><span class="q-no">Q4</span><span><span class="l-en">Do you run a print shop or design studio?</span><span class="l-hr">Vodiš tiskaru ili dizajnerski studio?</span></span><i class="pm" aria-hidden="true"></i></summary>
             <div class="a">
-              <p><span class="l-en">Join the studio beta program. Send real production feedback from your heaviest jobs to <a href="mailto:support@voidown.com?subject=Velor%20studio%20beta%20program">support@voidown.com</a> and get a free lifetime Velor Studio license in return.</span>
-              <span class="l-hr">Pridruži se beta programu za tiskare i studije. Pošalji stvarne povratne informacije sa svojih najtežih poslova na <a href="mailto:support@voidown.com?subject=Velor%20studio%20beta%20program">support@voidown.com</a> i zauzvrat dobij besplatnu doživotnu licencu za Velor Studio.</span></p>
+              <p><span class="l-en">Join the studio beta program. Send real production feedback from your heaviest jobs to <a href="mailto:support@voidown.com?subject=Velor%20studio%20beta%20program">support@voidown.com</a> and the problems your jobs expose get fixed first.</span>
+              <span class="l-hr">Pridruži se beta programu za tiskare i studije. Pošalji stvarne povratne informacije sa svojih najtežih poslova na <a href="mailto:support@voidown.com?subject=Velor%20studio%20beta%20program">support@voidown.com</a> i problemi koje otkriju tvoji poslovi rješavaju se prvi.</span></p>
             </div>
           </details>
         </div>
@@ -1064,10 +975,17 @@ h3 { font-size: 23px; line-height: 1.15; font-weight: 650; font-variation-settin
       <div class="patches"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <p class="colo-line">
-      <span><span class="l-en">Velor — built by Igor</span><span class="l-hr">Velor — autor: Igor</span></span>
+      <span><span class="l-en">Velor — built by Igor Lihtar</span><span class="l-hr">Velor — autor: Igor Lihtar</span></span>
       <a href="https://velor.voidown.com">velor.voidown.com</a>
       <a href="mailto:support@voidown.com">support@voidown.com</a>
       <a href="https://github.com/Igor9232/Velor/releases" target="_blank" rel="noopener"><span class="l-en">GitHub Releases</span><span class="l-hr">GitHub izdanja</span></a>
+    </p>
+    <p class="colo-line">
+      <span>© 2026 Igor Lihtar</span>
+      <a href="legal/EULA.txt" hreflang="en"><span class="l-en">License agreement</span><span class="l-hr">Licencni ugovor (engleski)</span></a>
+      <a href="legal/EULA-hr.txt" hreflang="hr"><span class="l-en">License agreement (Croatian)</span><span class="l-hr">Licencni ugovor</span></a>
+      <a href="legal/THIRD-PARTY-NOTICES.txt"><span class="l-en">Open-source licenses</span><span class="l-hr">Licence otvorenog koda</span></a>
+      <a href="assets/fonts/OFL.txt"><span class="l-en">Font licenses</span><span class="l-hr">Licence fontova</span></a>
     </p>
     <p class="colo-set mono">
       <span class="l-en">Set in Archivo and IBM Plex Mono. Every screen and frame of video on this page is a real Velor 0.2.2 capture.</span>
