@@ -12,9 +12,18 @@ updates:
       - dependency-name: hayro-syntax
       - dependency-name: hayro-interpret
       - dependency-name: hayro-font
+      # One colour engine for everything: moxcms moves together with hayro.
+      - dependency-name: moxcms
     groups:
       gpu-stack:
-        patterns: ["vello*", "wgpu*", "egui*", "winit"]
+        patterns: ["vello*", "wgpu*", "egui*", "winit", "parking_lot*"]
+      # windows, windows-core, windows-future, windows-collections, ... share
+      # types and must be on matching versions.
+      windows:
+        patterns: ["windows*"]
+      # RustCrypto: ecdsa, elliptic-curve and the curves move together.
+      rustcrypto:
+        patterns: ["p256", "p384", "p521", "ecdsa", "elliptic-curve", "rsa", "signature", "sha1", "sha2", "der", "spki", "pkcs*", "x509*", "cms"]
   - package-ecosystem: cargo
     directory: /fuzz
     schedule:
