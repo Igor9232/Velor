@@ -728,6 +728,8 @@ pub struct EncodeStats {
     pub max_image_pixels: u64,
     /// Pixels sampled on the CPU for shadings.
     pub cpu_shading_pixels: u64,
+    /// Long paths drawn with only the subpaths that reach the region.
+    pub culled_subpath_paths: u64,
 }
 
 impl PageContent for PageList {

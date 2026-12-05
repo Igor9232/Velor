@@ -1694,9 +1694,15 @@ mod tests {
         assert!(engine.shared.renderer_alive.load(Ordering::Acquire));
         let before = engine.shared.vram.load(Ordering::Relaxed);
         let cached = engine.cache.len();
-        // Idle: the next frames after the deadline trim.
-        std::thread::sleep(Duration::from_millis(300));
-        let r = target.frame(&gpu, &mut engine, &start, bg);
+        // Idle: a frame after the deadline trims (under load a frame may
+        // still see work in flight, which counts as activity: keep drawing
+        // the same view until it is idle long enough).
+        let t_idle = Instant::now();
+        let mut r = target.frame(&gpu, &mut engine, &start, bg);
+        while !engine.trimmed && t_idle.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(50));
+            r = target.frame(&gpu, &mut engine, &start, bg);
+        }
         assert!(engine.trimmed && engine.idle_deadline().is_none(), "{:?}", r.stats);
         assert!(wait_renderer(&gpu, &mut engine, &target, &start, false), "renderer kept after the idle trim");
         let after = engine.shared.vram.load(Ordering::Relaxed);

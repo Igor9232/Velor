@@ -18,7 +18,7 @@ use crate::lod;
 use crate::path::PathView;
 use crate::image::ImageRes;
 use crate::list::{
-    Brush, DisplayList, EncodeStats, Entry, GlyphInstance, Item, Mask, MaskKind, Resolved, Shape, Slots, TilingCell,
+    Brush, DisplayList, EncodeStats, Entry, GlyphInstance, Item, Mask, MaskKind, Resolved, Shape, Slots, TilingCell, bbox_of,
     intersect, is_empty, overlaps, resolve,
 };
 use crate::record::warn_once;
@@ -343,6 +343,103 @@ fn min_factor(t: &Affine) -> f64 {
     let det = (a * d - b * cc).abs();
     let disc = (s1 * s1 - 4.0 * det * det).max(0.0).sqrt();
     ((s1 - disc) / 2.0).max(0.0).sqrt()
+}
+
+/// Paths with at least this many elements are culled to the encoded region
+/// subpath by subpath (see [`cull_subpaths`]).
+pub(crate) const CULL_MIN_ELEMENTS: usize = 64;
+
+/// Whether a path of `len` elements with list-space bounds `bbox`, drawn into
+/// `region`, is worth culling: it is long and mostly outside the region.
+/// Dense maps and drawings put thousands of subpaths into one path that
+/// spans the page; when a page is split into pieces, every piece used to
+/// encode all of them.
+pub(crate) fn cull_worth(len: usize, bbox: &Rect, region: &Rect) -> bool {
+    if len < CULL_MIN_ELEMENTS || contains(region, bbox) {
+        return false;
+    }
+    let inside = intersect(*bbox, *region);
+    let (a, b) = (bbox.width() * bbox.height(), inside.width().max(0.0) * inside.height().max(0.0));
+    a > 0.0 && b < 0.5 * a
+}
+
+/// Share of `bbox` (list space) inside `region`, for cost estimates of culled
+/// paths (subpaths assumed spread evenly over the bounds).
+pub(crate) fn cull_fraction(bbox: &Rect, region: &Rect) -> f64 {
+    let inside = intersect(*bbox, *region);
+    let a = bbox.width() * bbox.height();
+    if a <= 0.0 {
+        return 1.0;
+    }
+    (inside.width().max(0.0) * inside.height().max(0.0) / a).clamp(0.0, 1.0)
+}
+
+/// The subpaths of `p` (local space; `m` maps to list space) whose control
+/// point bounds, grown by `pad` (list space), touch `region`. `None` when
+/// none is left out (draw `p` itself). Exact: a subpath entirely outside the
+/// region adds no coverage inside it, for fills (it cannot enclose a point
+/// there) and for strokes (`pad` covers the stroke's reach). Not for dashed
+/// strokes, whose dash phase may run across subpaths.
+pub(crate) fn cull_subpaths(p: &PathView<'_>, m: &Affine, pad: f64, region: &Rect) -> Option<BezPath> {
+    use pdfrust_core::kurbo::PathEl;
+    let mut out = BezPath::new();
+    let mut cur: Vec<PathEl> = Vec::new();
+    let mut bb = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    let mut dropped = false;
+    let mut flush = |cur: &mut Vec<PathEl>, bb: &mut (f64, f64, f64, f64), out: &mut BezPath| {
+        if cur.is_empty() {
+            return;
+        }
+        let keep = bb.0 <= bb.2 && {
+            let r = bbox_of(m, Rect::new(bb.0, bb.1, bb.2, bb.3)).inflate(pad, pad);
+            overlaps(&r, region)
+        };
+        if keep {
+            for el in cur.drain(..) {
+                out.push(el);
+            }
+        } else {
+            dropped = true;
+            cur.clear();
+        }
+        *bb = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    };
+    let grow = |bb: &mut (f64, f64, f64, f64), q: Point| {
+        bb.0 = bb.0.min(q.x);
+        bb.1 = bb.1.min(q.y);
+        bb.2 = bb.2.max(q.x);
+        bb.3 = bb.3.max(q.y);
+    };
+    for el in p.iter() {
+        match el {
+            PathEl::MoveTo(q) => {
+                flush(&mut cur, &mut bb, &mut out);
+                grow(&mut bb, q);
+            }
+            PathEl::LineTo(q) => grow(&mut bb, q),
+            PathEl::QuadTo(a, b) => {
+                grow(&mut bb, a);
+                grow(&mut bb, b);
+            }
+            PathEl::CurveTo(a, b, c) => {
+                grow(&mut bb, a);
+                grow(&mut bb, b);
+                grow(&mut bb, c);
+            }
+            PathEl::ClosePath => {}
+        }
+        cur.push(el);
+    }
+    flush(&mut cur, &mut bb, &mut out);
+    dropped.then_some(out)
+}
+
+/// List-space reach of `st` beyond a path drawn with `m`: half the width,
+/// times the miter limit for miter joins (or 1.5 for square caps).
+fn stroke_pad(st: &Stroke, m: &Affine) -> f64 {
+    use pdfrust_core::kurbo::Join;
+    let reach = if matches!(st.join, Join::Miter) { st.miter_limit.max(1.5) } else { 1.5 };
+    0.5 * st.width.max(0.0) * max_factor(m) * reach + 1e-6
 }
 
 /// Whether `outer` contains all of `inner`.
@@ -828,11 +925,39 @@ impl<'s, 'l> Encoder<'s, 'l> {
                     }
                 }
                 self.flush_tiny();
+                if let (Brush::Solid(c), Shape::Path(p)) = (brush, shape) {
+                    let pv = list.paths.get(p);
+                    if cull_worth(p.len(), &e.bbox, &region) {
+                        if let Some(culled) = cull_subpaths(&pv, transform, 0.0, &region) {
+                            self.stats.culled_subpath_paths += 1;
+                            let c = self.col(*c);
+                            if culled.elements().is_empty() {
+                                return;
+                            }
+                            self.scene.fill(*rule, t * *transform, c, None, &culled);
+                            return;
+                        }
+                    }
+                }
                 self.paint(Paint::Fill(*rule), ShapeRef::of(shape, list), *transform, brush, e.bbox, region, t);
             }
             Item::Stroke { shape, transform, style, brush, min_width } => {
                 self.flush_tiny();
                 let st = adjust_stroke(&list.strokes[*style as usize], &(t * *transform), *min_width, self.thin_lines);
+                if let (Brush::Solid(c), Shape::Path(p)) = (brush, shape) {
+                    let pv = list.paths.get(p);
+                    if st.dash_pattern.is_empty() && cull_worth(p.len(), &e.bbox, &region) {
+                        if let Some(culled) = cull_subpaths(&pv, transform, stroke_pad(&st, transform), &region) {
+                            self.stats.culled_subpath_paths += 1;
+                            let c = self.col(*c);
+                            if culled.elements().is_empty() {
+                                return;
+                            }
+                            self.scene.stroke(&st, t * *transform, c, None, &culled);
+                            return;
+                        }
+                    }
+                }
                 self.paint(Paint::Stroke(&st), ShapeRef::of(shape, list), *transform, brush, e.bbox, region, t);
             }
             Item::Glyphs { glyphs, brush } => {
@@ -1362,6 +1487,38 @@ impl Fold {
 
 #[cfg(test)]
 mod tests {
+    /// A long path spanning the page keeps only the subpaths near the
+    /// region; strokes keep what their width reaches; nothing dropped: None.
+    #[test]
+    fn long_paths_are_culled_to_the_region() {
+        use pdfrust_core::kurbo::{BezPath, Rect};
+        let mut bez = BezPath::new();
+        // 100 short segments on a row, 10 units apart.
+        for i in 0..100 {
+            let x = i as f64 * 10.0;
+            bez.move_to((x, 5.0));
+            bez.line_to((x + 4.0, 5.0));
+        }
+        let mut arena = crate::path::PathArena::default();
+        let cp = arena.push_bez(&bez);
+        let pv = arena.get(&cp);
+        let m = Affine::IDENTITY;
+        let region = Rect::new(200.0, 0.0, 230.0, 10.0);
+        assert!(super::cull_worth(cp.len(), &Rect::new(0.0, 5.0, 994.0, 5.0).inflate(0.0, 1.0), &region));
+        let kept = super::cull_subpaths(&pv, &m, 0.0, &region).expect("subpaths far away are dropped");
+        // Subpaths starting at 200, 210, 220 and 230 touch the region, and
+        // the one at 190 ends at 194 (outside).
+        assert_eq!(kept.elements().len(), 8, "{kept:?}");
+        // A wide stroke reaches the region from the neighbour on the left.
+        let wide = super::cull_subpaths(&pv, &m, 7.0, &region).unwrap();
+        assert_eq!(wide.elements().len(), 10);
+        // A region covering everything drops nothing.
+        assert!(super::cull_subpaths(&pv, &m, 0.0, &Rect::new(-10.0, -10.0, 2000.0, 20.0)).is_none());
+        // Short paths and paths mostly inside are never culled.
+        assert!(!super::cull_worth(10, &Rect::new(0.0, 0.0, 1000.0, 10.0), &region));
+        assert!(!super::cull_worth(200, &Rect::new(200.0, 0.0, 225.0, 10.0), &region));
+    }
+
     /// Only a zero line width is a device hairline; other widths are drawn
     /// as thin as they are unless "Enhance thin lines" is on.
     #[test]

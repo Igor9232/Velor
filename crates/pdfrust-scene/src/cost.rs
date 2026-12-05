@@ -394,6 +394,16 @@ impl CostWalker<'_> {
                     return;
                 }
                 let (mut l, mut s) = path_lines(shape, size);
+                // A long path mostly outside the region is encoded with only
+                // the subpaths that reach it (`encode::cull_subpaths`).
+                if let (true, Shape::Path(p)) = (solid, shape) {
+                    let dashed = matches!(&en.item, Item::Stroke { style, .. } if !list.strokes[*style as usize].dash_pattern.is_empty());
+                    if !dashed && crate::encode::cull_worth(p.len(), &en.bbox, &region) {
+                        let f = crate::encode::cull_fraction(&en.bbox, &region);
+                        l = ((l as f64 * f).ceil() as u64).max(4);
+                        s = ((s as f64 * f).ceil() as u64).max(2);
+                    }
+                }
                 if let Item::Stroke { style, .. } = &en.item {
                     // Vello widens strokes on the GPU: twice the lines, but
                     // no more path segments than the path has (plus caps).
