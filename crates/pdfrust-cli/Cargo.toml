@@ -27,4 +27,4 @@ rayon.workspace = true
 # Test corpus generation only.
 pdf-writer = "0.14"
 ttf-parser = "0.25.1"
-miniz_oxide = "0.8.9"
+miniz_oxide = "0.9.1"
