@@ -40,7 +40,7 @@ hayro.workspace = true
 # Update manifest signatures (ECDSA P-256, `updater.rs`): the same crate and
 # features pdfrust-sign already builds (no new dependency; pdfrust-sign has
 # no public verification function for a raw SEC1 key).
-p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
 
 # Read aloud with the speech synthesizer of Windows (SAPI 5, `a11y_speech.rs`):
 # the `windows` crate already in the build (0.62.2, through wgpu-hal and
