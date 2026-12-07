@@ -36,20 +36,20 @@ wgpu = { version = "30.0.2", default-features = false, features = ["std", "parki
 
 # Window + UI (egui 0.37 is on wgpu 30 and winit 0.30, same as vello 0.12)
 winit = "0.30"
-egui = "0.37"
+egui = "0.38"
 # Without its defaults (`wgpu/default` and `wgpu/webgl`, see `wgpu` above;
 # the other two only matter on wasm and with its `winit` feature).
-egui-wgpu = { version = "0.37", default-features = false }
+egui-wgpu = { version = "0.38", default-features = false }
 # Defaults without `links` (the `webbrowser` crate, used only for egui's
 # `OpenUrl` output: pdfrust has no egui hyperlinks and opens links itself).
 # `clipboard` stays: copy / paste in text fields.
-egui-winit = { version = "0.37", default-features = false, features = ["clipboard", "wayland", "x11"] }
+egui-winit = { version = "0.38", default-features = false, features = ["clipboard", "wayland", "x11"] }
 rfd = "0.18"
 
 # Utilities
 memmap2 = "0.9"
 rayon = "1"
-parking_lot = "0.12"
+parking_lot = "0.13"
 crossbeam-channel = "0.5"
 anyhow = "1"
 thiserror = "2"
