@@ -2752,7 +2752,7 @@ dependencies = [
  "hayro-interpret",
  "hayro-syntax",
  "log",
- "miniz_oxide 0.8.9",
+ "miniz_oxide 0.9.1",
  "pdf-writer",
  "pdfrust-core",
  "pdfrust-edit",
