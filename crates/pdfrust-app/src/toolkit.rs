@@ -17,7 +17,7 @@ use pdfrust_edit::{EditError, Notices, Options, Outcome, Output, OutputSecurity,
 
 use crate::l10n::{Plural, Text};
 use crate::pagetools::text::{edit_error, N as PN, T as PT};
-use crate::theme::{ACCENT_FILL, DANGER, ON_ACCENT_FILL, POPUP_BG, POPUP_EDGE, RADIUS, RADIUS_MODAL, TEXT, TEXT_DIM, TEXT_STRONG, WARN};
+use crate::theme::{ACCENT_FILL, DANGER, ON_ACCENT_FILL, POPUP_BG, POPUP_EDGE, RADIUS_MODAL, TEXT, TEXT_DIM, TEXT_STRONG, WARN};
 use crate::ui::UiAction;
 use text::T;
 
@@ -30,6 +30,8 @@ pub mod text {
     texts! { pub enum T {
         Save = "Save", "Spremi";
         SaveAs = "Save as…", "Spremi kao…";
+        Options = "Options", "Mogućnosti";
+        Preview = "Preview", "Pregled";
         TryAgain = "Try again", "Pokušaj ponovno";
         Discard = "Discard", "Odbaci";
         KeepEditing = "Keep editing", "Nastavi uređivati";
@@ -206,7 +208,7 @@ pub fn floating_frame(ctx: &egui::Context) -> Frame {
     Frame::new()
         .fill(*POPUP_BG)
         .stroke(Stroke::new(1.0, POPUP_EDGE))
-        .corner_radius(CornerRadius::same(10))
+        .corner_radius(CornerRadius::same(14))
         .inner_margin(Margin::symmetric(12, 8))
         .shadow(ctx.global_style().visuals.popup_shadow)
 }
@@ -233,8 +235,87 @@ pub fn scroll<R>(ui: &mut egui::Ui, id: impl egui::AsIdSalt, max_h: f32, add: im
     ui.allocate_ui(Vec2::new(width, max_h), |ui| egui::ScrollArea::vertical().id_salt(id).max_height(max_h).auto_shrink([false, true]).show(ui, add).inner).inner
 }
 
+/// Space between the heading already laid out and the fixed action row.
+/// A modal's available height is based on its *previous* frame. Using it
+/// to size a growing child can add another footer's height on every pass.
+pub fn form_height(ui: &egui::Ui) -> f32 {
+    let heading = ui.next_widget_position().y - ui.min_rect().top();
+    let frame = dialog_frame(ui.ctx()).total_margin().sum().y;
+    let footer = ui.spacing().item_spacing.y + 12.0 + 32.0;
+    (ui.ctx().content_rect().height() - frame - heading - footer - 32.0).max(64.0)
+}
+
+/// When a notice appears below a scrollable form, bring it into view once.
+/// Leave the scroll position under the user's control on subsequent frames.
+pub fn reveal_notice(ui: &egui::Ui, start: egui::Pos2, key: impl egui::AsIdSalt) {
+    let id = ui.scope_id().with("notice").with(key);
+    let pass = ui.ctx().cumulative_pass_nr();
+    let first = ui.data_mut(|d| {
+        let last = d.get_temp::<u64>(id);
+        d.insert_temp(id, pass);
+        last.is_none_or(|last| last + 1 < pass)
+    });
+    if first {
+        let rect = egui::Rect::from_min_max(start, ui.min_rect().max);
+        if !ui.clip_rect().contains_rect(rect) {
+            ui.scroll_to_rect(rect, None);
+        }
+    }
+}
+
+pub enum PreviewPane {
+    Options,
+    Preview(Vec2),
+}
+
+/// Show the options and preview side by side, or one at a time when narrow.
+/// Both panes share the same height budget. Only their contents can scroll.
+pub fn preview_form(
+    ui: &mut egui::Ui,
+    id: &str,
+    options_width: f32,
+    max_height: f32,
+    mut preview_only: bool,
+    mut draw: impl FnMut(&mut egui::Ui, PreviewPane),
+) -> bool {
+    const GAP: f32 = 24.0;
+    let width = ui.available_width();
+    let compact = width < options_width + GAP + 184.0;
+    if compact {
+        let choices = [(false, T::Options.get()), (true, T::Preview.get())];
+        if let Some(value) = crate::motion::segmented_pill(ui, id, preview_only, &choices) {
+            preview_only = value;
+        }
+    }
+    let height = form_height(ui).min(max_height);
+    if compact {
+        let pane = if preview_only { PreviewPane::Preview(Vec2::new(width, height)) } else { PreviewPane::Options };
+        scroll(ui, (id, preview_only), height, |ui| {
+            ui.set_min_height(height);
+            draw(ui, pane);
+        });
+        return preview_only;
+    }
+    ui.horizontal_top(|ui| {
+        let fields = ui.vertical(|ui| {
+            ui.set_width(options_width);
+            scroll(ui, (id, false), height, |ui| draw(ui, PreviewPane::Options));
+        }).response.rect;
+        ui.add_space(GAP - ui.spacing().item_spacing.x);
+        let preview = ui.vertical(|ui| {
+            let size = Vec2::new(width - options_width - GAP, height);
+            ui.set_width(size.x);
+            scroll(ui, (id, true), height, |ui| draw(ui, PreviewPane::Preview(size)));
+        }).response.rect;
+        // A layout separator fills all remaining vertical space, including
+        // the space needed by the buttons. Paint only the measured height.
+        ui.painter().vline(fields.right() + GAP * 0.5, fields.union(preview).y_range(), Stroke::new(1.0, *POPUP_EDGE));
+    });
+    false
+}
+
 pub fn heading(ui: &mut egui::Ui, title: &str, intro: &str) {
-    ui.add(egui::Label::new(RichText::new(title).font(crate::theme::semibold(16.5)).color(TEXT_STRONG)).selectable(false));
+    ui.add(egui::Label::new(RichText::new(title).font(crate::theme::semibold(20.0)).color(TEXT_STRONG)).selectable(false));
     crate::a11y::dialog_title(ui, title);
     if !intro.is_empty() {
         ui.add_space(3.0);
@@ -296,13 +377,24 @@ pub fn parse_num(s: &str) -> Option<f64> {
 }
 
 pub fn primary(ui: &mut egui::Ui, label: &str) -> egui::Response {
-    let r = ui.add(
-        Button::new(RichText::new(label).font(crate::theme::semibold(13.0)).color(ON_ACCENT_FILL))
-            .fill(*ACCENT_FILL)
-            .stroke(Stroke::NONE)
-            .corner_radius(CornerRadius::same(RADIUS))
-            .min_size(Vec2::new(72.0, 30.0)),
-    );
+    primary_width(ui, label, 76.)
+}
+
+pub fn primary_width(ui: &mut egui::Ui, label: &str, width: f32) -> egui::Response {
+    let text = ui.painter().layout_no_wrap(label.to_owned(), crate::theme::semibold(13.5), *ON_ACCENT_FILL);
+    let size = Vec2::new((text.size().x + 32.0).max(width), 32.0);
+    let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
+    let hover = crate::motion::hover_t(ui, r.id, r.hovered() || r.has_focus());
+    let press = crate::motion::press(ui, &r);
+    let bg = crate::motion::mix(ACCENT_FILL, egui::Color32::BLACK, 0.08 * hover + 0.14 * press);
+    let p = ui.painter();
+    p.rect_filled(rect.shrink(press), 9, bg);
+    if r.has_focus() {
+        p.rect_stroke(rect.expand(2.), 11, Stroke::new(1.5, *crate::theme::ACCENT), egui::StrokeKind::Outside);
+    }
+    p.galley(rect.center() - text.size() * 0.5 + Vec2::new(0.0, press), text, *ON_ACCENT_FILL);
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), label));
+    let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
     crate::a11y::default_button(&r);
     r
 }
@@ -774,6 +866,7 @@ impl WriteFlow {
         if self.offer_web && self.idle() {
             crate::security_ui::web_view_ui(ui, &mut self.web_view);
         }
+        let start = ui.next_widget_position();
         if let Some(e) = &self.error {
             ui.add_space(4.0);
             error(ui, e);
@@ -835,6 +928,9 @@ impl WriteFlow {
                         .hint_text(PT::PasswordHint.get()),
                 );
             });
+        }
+        if self.error.is_some() || !self.idle() || self.need_password {
+            reveal_notice(ui, start, (std::mem::discriminant(&self.phase), self.error.as_deref()));
         }
     }
 

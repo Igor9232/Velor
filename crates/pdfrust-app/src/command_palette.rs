@@ -12,7 +12,7 @@
 //! document, a text selection, a form ...) are left out of the list, and
 //! [`Palette::show`] only ever returns a command that is available.
 
-use egui::{Align2, Color32, CornerRadius, FontId, Frame, Id, Key, Margin, Modifiers, Rect, Sense, Stroke, StrokeKind, TextEdit, Vec2};
+use egui::{Align2, Color32, CornerRadius, FontId, Frame, Id, Key, Margin, Modifiers, Rect, Sense, Stroke, TextEdit, Vec2};
 
 use crate::create_export::{Create, Export};
 use crate::edit::{EditAction, Tool};
@@ -21,7 +21,7 @@ use crate::l10n::{plurals, texts, Lang, Plural, Text};
 use crate::nav::SideTab;
 use crate::pagetools::Tool as Page;
 use crate::readmode::Paper;
-use crate::theme::{ACCENT_SOFT, CHROME_BG, FIELD_EDGE, HOVER, POPUP_BG, POPUP_EDGE, TEXT, TEXT_DIM, TEXT_STRONG};
+use crate::theme::{POPUP_BG, POPUP_EDGE, TEXT_DIM};
 use crate::ui::{PageMode, UiAction, UiInput};
 
 texts! { pub enum T {
@@ -805,7 +805,7 @@ pub enum Step {
 
 /// Rows a page key moves.
 const PAGE_ROWS: usize = 8;
-const ROW_H: f32 = 34.0;
+const ROW_H: f32 = 40.0;
 /// Commands run lately that an empty search lists first.
 const RECENT: usize = 5;
 
@@ -942,7 +942,7 @@ impl Palette {
                     let (ic_rect, _) = ui.allocate_exact_size(Vec2::new(24.0, 32.0), Sense::hover());
                     crate::icons::paint(
                         ui.painter(),
-                        Rect::from_center_size(ic_rect.center(), Vec2::splat(16.0)),
+                        Rect::from_center_size(ic_rect.center(), Vec2::splat(22.0)),
                         crate::icons::Icon::Search,
                         *crate::theme::ACCENT,
                     );
@@ -951,7 +951,7 @@ impl Palette {
                             .id(field_id)
                             .frame(Frame::NONE)
                             .hint_text(T::Hint.get())
-                            .font(FontId::proportional(15.0))
+                            .font(FontId::proportional(17.0))
                             .margin(Margin::symmetric(2, 6))
                             .desired_width((width - 40.0).max(160.0)),
                     )
@@ -1040,45 +1040,40 @@ fn row(ui: &mut egui::Ui, c: &Command, selected: bool) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_H), Sense::click());
     let label = c.label();
     let cat = c.cat.text().get();
-    let hover = crate::motion::hover_t(ui, resp.id.with("p-h"), resp.hovered());
     if ui.is_rect_visible(rect) {
-        let p = ui.painter();
-        let bg = if selected {
-            *ACCENT_SOFT
-        } else if hover > 0.01 {
-            HOVER.gamma_multiply(hover)
-        } else {
-            Color32::TRANSPARENT
+        use crate::icons::{self, Icon};
+        let icon = match c.cat {
+            Cat::File => Icon::Open,
+            Cat::Edit => Icon::EditText,
+            Cat::View => Icon::Eye,
+            Cat::Reading => Icon::BookOpen,
+            Cat::Panels => Icon::Sidebar,
+            Cat::Annotate => Icon::Pen,
+            Cat::Forms => Icon::Form,
+            Cat::Redact => Icon::Redact,
+            Cat::Pages => Icon::Pages,
+            Cat::Document => Icon::FileDoc,
+            Cat::Ocr => Icon::Ocr,
+            Cat::Prepress => Icon::CropMarks,
+            Cat::Sign => Icon::Signature,
+            Cat::App => Icon::Settings,
         };
-        if bg.a() > 0 {
-            p.rect_filled(rect, CornerRadius::same(crate::theme::RADIUS), bg);
-        }
-        if selected {
-            let bar = Rect::from_center_size(egui::pos2(rect.left() + 3.5, rect.center().y), Vec2::new(2.5, 16.0));
-            p.rect_filled(bar, CornerRadius::same(1), *crate::theme::ACCENT);
-        }
+        let f = crate::motion::feedback(ui, &resp, rect, selected);
+        let p = ui.painter();
         let mid = rect.center().y;
-        // Aligned right columns: fixed 108px shortcut zone on the right, then
-        // category pill directly left of it, so category pills never zigzag!
-        let kbd_col_left = rect.right() - 106.0;
-        if !c.keys.is_empty() {
-            crate::motion::paint_kbd(p, rect.right() - 8.0, mid, c.keys);
-        }
-        let g = p.layout_no_wrap(cat.to_owned(), FontId::proportional(11.0), *TEXT_DIM);
-        let tag_w = g.size().x + 14.0;
-        let tag_right = if c.keys.is_empty() { kbd_col_left - 4.0 } else { (kbd_col_left - 4.0).min(rect.right() - 10.0) };
-        let tag = Rect::from_min_size(egui::pos2(tag_right - tag_w, mid - 9.5), Vec2::new(tag_w, 19.0));
-        let tag_fill = if selected { crate::motion::mix(*CHROME_BG, *ACCENT_SOFT, 0.3) } else { *CHROME_BG };
-        p.rect(tag, CornerRadius::same(9), tag_fill, Stroke::new(1.0, FIELD_EDGE), StrokeKind::Inside);
-        p.galley(egui::pos2(tag.left() + 7.0, mid - g.size().y * 0.5), g, *TEXT_DIM);
-
-        let room = (tag.left() - rect.left() - 24.0).max(20.0);
-        let color = if selected { *TEXT_STRONG } else { crate::motion::mix(*TEXT, *TEXT_STRONG, hover) };
-        let font = if selected { crate::theme::semibold(13.5) } else { FontId::proportional(13.5) };
-        let mut job = egui::text::LayoutJob::simple_singleline(label.to_owned(), font, color);
-        job.wrap = egui::text::TextWrapping::truncate_at_width(room);
+        let size = Vec2::splat(19.0 * f.scale);
+        icons::paint(p, Rect::from_center_size(rect.left_center() + Vec2::new(21.0, 0.0), size), icon, f.ink);
+        let keys = if c.keys.is_empty() { 0.0 } else { crate::motion::paint_kbd(p, rect.right() - 10.0, mid, c.keys) };
+        let right = if rect.width() > 435.0 {
+            let at = egui::pos2(rect.right() - keys.max(100.0) - 25.0, mid);
+            p.text(at, Align2::RIGHT_CENTER, cat, FontId::proportional(12.0), *TEXT_DIM).left()
+        } else {
+            rect.right() - keys - 12.0
+        };
+        let mut job = egui::text::LayoutJob::simple_singleline(label.to_owned(), crate::theme::semibold(13.5), f.ink);
+        job.wrap = egui::text::TextWrapping::truncate_at_width((right - rect.left() - 56.0).max(10.0));
         let g = p.layout_job(job);
-        p.galley(egui::pos2(rect.left() + 12.0, mid - g.size().y * 0.5), g, color);
+        p.galley(egui::pos2(rect.left() + 41.0, mid - g.size().y * 0.5), g, f.ink);
     }
     if crate::a11y::on(&resp) {
         let name = if c.keys.is_empty() { format!("{label}, {cat}") } else { format!("{label}, {cat}, {}", c.keys) };

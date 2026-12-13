@@ -392,12 +392,12 @@ impl CreateDialog {
                 close = toolkit::done_ui(ui, &d, actions);
                 return;
             }
-            // The fields scroll in a short window, so the notices and the
-            // buttons under them always stay on screen.
-            let max_h = (ui.ctx().content_rect().height() - 260.0).clamp(180.0, 620.0);
+            let max_h = toolkit::form_height(ui).min(650.0);
             let idle = self.flow.idle() && self.pick.is_none();
-            toolkit::scroll(ui, "pdfrust-create-export-fields", max_h, |ui| ui.add_enabled_ui(idle, |ui| self.fields(ui, wake)));
-            self.flow.status_ui(ui);
+            toolkit::scroll(ui, "pdfrust-create-export-fields", max_h, |ui| {
+                ui.add_enabled_ui(idle, |ui| self.fields(ui, wake));
+                self.flow.status_ui(ui);
+            });
             toolkit::button_row(ui, |ui| {
                 if !self.flow.buttons(ui, wake) {
                     if let Some(l) = self.flow.pending_label() {

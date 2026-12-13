@@ -1297,52 +1297,60 @@ impl Dialog {
         if let Phase::Done(o) = &self.phase {
             return done(ui, o, self.kept, actions);
         }
-        let editing = matches!(self.phase, Phase::Edit);
-        ui.add_enabled_ui(editing, |ui| {
-            self.fields(ui, wake);
-            if self.offers_web_view() && self.notice.is_none() {
-                crate::security_ui::web_view_ui(ui, &mut self.web_view);
+        // Keep Cancel and the action in view even with a long split preview,
+        // a list of input files, or a notice about the output.
+        let max_h = crate::toolkit::form_height(ui);
+        crate::toolkit::scroll(ui, ("page-tool", self.tool.title()), max_h, |ui| {
+            let editing = matches!(self.phase, Phase::Edit);
+            ui.add_enabled_ui(editing, |ui| {
+                self.fields(ui, wake);
+                if self.offers_web_view() && self.notice.is_none() {
+                    crate::security_ui::web_view_ui(ui, &mut self.web_view);
+                }
+            });
+            let start = ui.next_widget_position();
+            if let Some(e) = &self.error {
+                ui.add_space(4.0);
+                ui.add(egui::Label::new(RichText::new(e).color(DANGER)).wrap());
             }
-        });
-        if let Some(e) = &self.error {
-            ui.add_space(4.0);
-            ui.add(egui::Label::new(RichText::new(e).color(DANGER)).wrap());
-        }
-        if let Some(n) = self.notice {
-            ui.add_space(4.0);
-            if n.signed {
-                ui.add(egui::Label::new(RichText::new(T::NoticeSigned.get()).color(TEXT)).wrap());
-            }
-            if n.encrypted {
-                match (&self.security, self.keeps_output()) {
-                    (Some(sec), true) => crate::security_ui::keep_ui(ui, &mut self.keep, sec),
-                    _ => {
-                        ui.add(egui::Label::new(RichText::new(T::NoticeEncrypted.get()).color(TEXT)).wrap());
+            if let Some(n) = self.notice {
+                ui.add_space(4.0);
+                if n.signed {
+                    ui.add(egui::Label::new(RichText::new(T::NoticeSigned.get()).color(TEXT)).wrap());
+                }
+                if n.encrypted {
+                    match (&self.security, self.keeps_output()) {
+                        (Some(sec), true) => crate::security_ui::keep_ui(ui, &mut self.keep, sec),
+                        _ => {
+                            ui.add(egui::Label::new(RichText::new(T::NoticeEncrypted.get()).color(TEXT)).wrap());
+                        }
                     }
                 }
             }
-        }
-        match &self.phase {
-            Phase::Picking(_) => {
-                ui.add_space(4.0);
-                ui.add(egui::Label::new(RichText::new(T::Waiting.get()).color(TEXT_DIM)).selectable(false));
+            match &self.phase {
+                Phase::Picking(_) => {
+                    ui.add_space(4.0);
+                    ui.add(egui::Label::new(RichText::new(T::Waiting.get()).color(TEXT_DIM)).selectable(false));
+                }
+                Phase::Running { progress, .. } => {
+                    let (done, total) = progress.pages();
+                    ui.add_space(6.0);
+                    let label = if progress.is_cancelled() {
+                        T::Cancelling.get().to_owned()
+                    } else {
+                        T::Working.fill(&[&done, &total])
+                    };
+                    ui.add(egui::ProgressBar::new(if total > 0 { done as f32 / total as f32 } else { 0.0 }).desired_height(6.0));
+                    ui.add(egui::Label::new(RichText::new(label).color(TEXT_DIM)).selectable(false));
+                }
+                _ => {}
             }
-            Phase::Running { progress, .. } => {
-                let (done, total) = progress.pages();
-                ui.add_space(6.0);
-                let label = if progress.is_cancelled() {
-                    T::Cancelling.get().to_owned()
-                } else {
-                    T::Working.fill(&[&done, &total])
-                };
-                ui.add(egui::ProgressBar::new(if total > 0 { done as f32 / total as f32 } else { 0.0 }).desired_height(6.0));
-                ui.add(egui::Label::new(RichText::new(label).color(TEXT_DIM)).selectable(false));
+            if self.error.is_some() || self.notice.is_some() || !editing {
+                crate::toolkit::reveal_notice(ui, start, (std::mem::discriminant(&self.phase), self.error.as_deref()));
             }
-            _ => {}
-        }
-        ui.add_space(12.0);
+        });
         let mut close = false;
-        ui.allocate_ui_with_layout(Vec2::new(ui.available_width(), 30.0), Layout::right_to_left(Align::Center), |ui| {
+        crate::toolkit::button_row(ui, |ui| {
             match &self.phase {
                 Phase::Running { progress, .. } => {
                     if ui.button(T::Cancel.get()).clicked() {
@@ -1361,8 +1369,7 @@ impl Dialog {
                         Tool::Merge => T::DoMerge.get(),
                         _ => T::DoSave.get(),
                     };
-                    let go = Button::new(RichText::new(label).color(ON_ACCENT)).fill(*ACCENT);
-                    if ui.add(go).clicked() {
+                    if crate::toolkit::primary(ui, label).clicked() {
                         self.start(doc, wake);
                     }
                     if ui.button(T::Cancel.get()).clicked() {
@@ -2016,8 +2023,9 @@ mod tests {
         assert_eq!(split_groups("1-3; 4\n 5-"), ["1-3", "4", "5-"]);
     }
 
-    /// Every tool of the menu, drawn for a few frames without a window, with
-    /// some keys: nothing panics and nothing is written.
+    /// Exercise the tools with keyboard input and resize the same window.
+    /// A modal can be open yet completely unusable if its size grows on
+    /// every frame, so check the actual rectangle after the layout settles.
     #[test]
     fn every_tool_shows_without_a_window() {
         use crate::create_export::{Create, Export};
@@ -2037,6 +2045,7 @@ mod tests {
             dirty: false,
         };
         let ctx = egui::Context::default();
+        crate::ui::setup_style(&ctx);
         let key = |key: egui::Key, modifiers: egui::Modifiers| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
         for tool in [
             Tool::Organize,
@@ -2050,8 +2059,19 @@ mod tests {
             Tool::Create(Create::Blank),
             Tool::Create(Create::Text),
             Tool::Export(Export::Text),
+            Tool::Export(Export::Markdown),
+            Tool::Export(Export::Html),
+            Tool::Export(Export::Docx),
+            Tool::Export(Export::Csv),
+            Tool::Export(Export::Svg),
+            Tool::Export(Export::Images),
+            Tool::Export(Export::Outline),
             Tool::Export(Export::Pages),
             Tool::Bookmarks,
+            Tool::Extract,
+            Tool::Insert,
+            Tool::Delete,
+            Tool::Rotate,
             Tool::Split,
             Tool::Merge,
             Tool::Protect(crate::protect_dialog::Mode::Protect),
@@ -2063,8 +2083,11 @@ mod tests {
         ] {
             let mut t = PageTools::new(Arc::new(|| {}));
             t.open(tool);
-            for k in 0..8 {
-                let mut raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0))), ..Default::default() };
+            const FRAMES: usize = 9;
+            let sizes = [egui::vec2(1200.0, 800.0), egui::vec2(800.0, 540.0), egui::vec2(560.0, 360.0), egui::vec2(2560.0, 1370.0)];
+            for k in 0..sizes.len() * FRAMES {
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, sizes[k / FRAMES]);
+                let mut raw = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
                 match k {
                     3 => raw.events.extend([key(egui::Key::ArrowRight, egui::Modifiers::NONE), key(egui::Key::ArrowDown, egui::Modifiers::SHIFT)]),
                     4 => raw.events.extend([key(egui::Key::Delete, egui::Modifiers::NONE), key(egui::Key::Z, egui::Modifiers::COMMAND)]),
@@ -2075,8 +2098,14 @@ mod tests {
                 let mut actions = Vec::new();
                 let mut out = ctx.run_ui(raw, |ui| t.show(ui.ctx(), Some(&doc), &mut actions));
                 out.textures_delta.clear();
+                if (k + 1) % FRAMES == 0 && !matches!(tool, Tool::Crop | Tool::Bookmarks) {
+                    let rect = ctx.memory(|m| m.top_modal_layer().and_then(|layer| m.area_rect(layer.id))).expect("visible modal");
+                    assert!(screen.expand(1.0).contains_rect(rect), "{tool:?} at {rect:?} outside {screen:?}");
+                }
                 assert!(!actions.contains(&UiAction::Reload), "{tool:?} wrote nothing");
-                std::thread::sleep(std::time::Duration::from_millis(5));
+                if k < FRAMES {
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
             }
             assert!(t.is_open() || t.wants_doc(), "{tool:?} is open");
             assert!(!t.guard_close() || tool == Tool::Organize, "{tool:?}: no unsaved changes");

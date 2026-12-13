@@ -9,17 +9,17 @@
 use std::path::{Path, PathBuf};
 
 use egui::text::{LayoutJob, TextFormat, TextWrapping};
-use egui::{Color32, CornerRadius, FontId, Frame, Id, Margin, Rect, Sense, Stroke, Vec2};
+use egui::{CornerRadius, FontId, Frame, Id, Margin, Rect, Sense, Stroke, Vec2};
 
 use crate::icons::{self, Icon};
 use crate::l10n::Text;
 use text::T;
 use crate::motion;
-use crate::theme::{ACCENT, CHROME_BG, CHROME_EDGE, HOVER, HOVER_EDGE, PRESSED, RADIUS_SM, SURFACE_BG, TEXT, TEXT_DIM, TEXT_STRONG};
+use crate::theme::{ACCENT, CHROME_BG, CHROME_EDGE, HOVER, PRESSED, RADIUS_SM, TEXT, TEXT_DIM, TEXT_STRONG};
 use crate::ui::UiAction;
 
 /// Height of the strip, points.
-pub const STRIP_H: f32 = 32.0;
+pub const STRIP_H: f32 = 36.0;
 /// A tab never gets narrower than this (more tabs scroll) or wider than
 /// `MAX_W`.
 const MIN_W: f32 = 120.0;
@@ -112,7 +112,7 @@ pub fn show(ui: &mut egui::Ui, strip: &Strip, actions: &mut Vec<UiAction>) {
         .exact_size(STRIP_H)
         .resizable(false)
         .show_separator_line(false)
-        .frame(Frame::new().fill(*CHROME_BG).inner_margin(Margin { left: 8, right: 8, top: 4, bottom: 0 }))
+        .frame(Frame::new().fill(*CHROME_BG).inner_margin(Margin { left: 10, right: 10, top: 1, bottom: 3 }))
         .show(ui, |ui| tabs(ui, strip, actions));
     let b = r.response.rect;
     ui.painter().line_segment([b.left_bottom(), b.right_bottom()], Stroke::new(1.0, *CHROME_EDGE));
@@ -366,57 +366,21 @@ fn paint_tab(
     pressed: bool,
     lifted: bool,
 ) {
-    let body = rect.shrink2(Vec2::new(1.5, 0.0));
-    let hc = crate::theme::is_high_contrast();
-    let fill = if active || lifted {
-        *SURFACE_BG
-    } else if pressed {
-        *PRESSED
-    } else if hover_t > 0.01 {
-        motion::mix(Color32::TRANSPARENT, *HOVER, hover_t)
-    } else {
-        Color32::TRANSPARENT
-    };
+    let body = rect.shrink2(Vec2::new(2.0, 1.0));
     let p = ui.painter();
-    let cr = CornerRadius { nw: 7, ne: 7, sw: 0, se: 0 };
-    if lifted && !hc {
-        // Subtle elevation shadow under the floating dragged tab.
-        let alpha = if crate::theme::is_light() { 26 } else { 85 };
-        p.rect_filled(body.expand2(Vec2::new(2.0, 0.0)).translate(Vec2::new(0.0, 1.0)), cr, Color32::from_black_alpha(alpha));
+    let chosen = motion::toggle_t(ui, Id::unique(("active-document", t.id)), active || lifted);
+    let down = motion::toggle_t(ui, Id::unique(("tab-press", t.id)), pressed);
+    let fill = motion::mix(HOVER.gamma_multiply(hover_t), crate::theme::ACCENT_SOFT, chosen);
+    p.rect_filled(body.shrink(down), 9, motion::mix(fill, PRESSED, down));
+    if lifted || crate::theme::is_high_contrast() && active {
+        p.rect_stroke(body, 9, Stroke::new(1.0, *ACCENT), egui::StrokeKind::Inside);
     }
-    if fill.a() > 0 {
-        p.rect_filled(body, cr, fill);
-    }
-    if active || lifted {
-        // Crisp top-and-sides hairline border + modern accent top pill.
-        let edge = if hc || lifted { *ACCENT } else { *CHROME_EDGE };
-        p.line_segment([body.left_bottom(), body.left_top() + Vec2::new(0.0, 5.0)], Stroke::new(1.0, edge));
-        p.line_segment([body.right_bottom(), body.right_top() + Vec2::new(0.0, 5.0)], Stroke::new(1.0, edge));
-        p.rect_filled(
-            Rect::from_min_max(
-                egui::pos2(body.left() + 8.0, body.top()),
-                egui::pos2(body.right() - 8.0, body.top() + 2.0),
-            ),
-            CornerRadius::same(1),
-            *ACCENT,
-        );
-    } else {
-        if hc && hover_t > 0.5 {
-            p.rect_stroke(body, cr, Stroke::new(1.0, *HOVER_EDGE), egui::StrokeKind::Inside);
-        }
-        if hover_t < 0.2 {
-            // Subtle hairline between neighbouring idle tabs.
-            p.line_segment(
-                [rect.right_top() + Vec2::new(0.0, 7.0), rect.right_bottom() - Vec2::new(0.0, 7.0)],
-                Stroke::new(1.0, CHROME_EDGE.gamma_multiply(1.0 - hover_t)),
-            );
-        }
-    }
-    // Fixed text bounds (always reserving the close button slot) -> ZERO jump on hover!
-    let text_left = rect.left() + 12.0;
+    let mark = Rect::from_center_size(rect.left_center() + Vec2::new(17.0, 0.0), Vec2::splat(16.0 + hover_t));
+    icons::paint(p, mark, Icon::FileDoc, motion::mix(TEXT_DIM, ACCENT, chosen));
+    let text_left = rect.left() + 32.0;
     let text_right = rect.right() - 27.0;
     let max_w = (text_right - text_left).max(8.0);
-    let color = if active || lifted { *TEXT_STRONG } else { motion::mix(*TEXT_DIM, *TEXT, hover_t) };
+    let color = motion::mix(motion::mix(TEXT_DIM, TEXT, hover_t), TEXT_STRONG, chosen);
     let mut job = LayoutJob::default();
     if t.dirty {
         job.append("• ", 0.0, TextFormat { font_id: crate::theme::semibold(13.0), color: *ACCENT, ..Default::default() });

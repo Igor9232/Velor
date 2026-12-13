@@ -380,20 +380,19 @@ impl ProtectDialog {
                 close = toolkit::done_ui(ui, &d, actions);
                 return;
             }
-            let max_h = (ui.ctx().content_rect().height() - 260.0).clamp(160.0, 460.0);
+            let max_h = toolkit::form_height(ui).min(510.0);
             toolkit::scroll(ui, "pdfrust-protect-fields", max_h, |ui| {
-                ui.add_enabled_ui(self.flow.idle() && !self.confirm, |ui| match self.mode {
-                    Mode::Protect => self.protect_fields(ui),
-                    Mode::Remove => self.remove_fields(ui),
-                });
+                if self.confirm {
+                    toolkit::warn(ui, T::ConfirmReplace.get());
+                } else if self.flow.idle() {
+                    match self.mode {
+                        Mode::Protect => self.protect_fields(ui),
+                        Mode::Remove => self.remove_fields(ui),
+                    }
+                    ui.checkbox(&mut self.replace_open, T::ReplaceOpen.get());
+                }
+                self.flow.status_ui(ui);
             });
-            ui.add_enabled_ui(self.flow.idle() && !self.confirm, |ui| {
-                ui.checkbox(&mut self.replace_open, T::ReplaceOpen.get());
-            });
-            if self.confirm {
-                toolkit::warn(ui, T::ConfirmReplace.get());
-            }
-            self.flow.status_ui(ui);
             toolkit::button_row(ui, |ui| {
                 if self.flow.buttons(ui, wake) {
                     return;

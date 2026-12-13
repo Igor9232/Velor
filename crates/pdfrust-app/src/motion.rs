@@ -7,22 +7,18 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use egui::{
-    Color32, CornerRadius, FontId, Id, Pos2, Rect, Response, Sense, Stroke, StrokeKind, TextureHandle, Ui, Vec2,
-};
+use egui::{Color32, CornerRadius, FontId, Id, Pos2, Rect, Response, Sense, Stroke, StrokeKind, TextureHandle, Ui, Vec2};
 
 use crate::icons::{self, Icon};
 use crate::theme::{
-    self, ACCENT, ACCENT_FILL, ACCENT_SOFT, CARD_BG, CARD_EDGE, CHROME_BG, CHROME_EDGE, FIELD_BG, FIELD_EDGE, HOVER,
-    HOVER_EDGE, ON_ACCENT_FILL, PRESSED, RADIUS, RADIUS_SM, SURFACE_BG, TEXT, TEXT_DIM, TEXT_DISABLED, TEXT_STRONG,
+    self, ACCENT, ACCENT_FILL, ACCENT_SOFT, CHROME_BG, CHROME_EDGE, FIELD_EDGE, HOVER, PRESSED, TEXT, TEXT_DIM, TEXT_DISABLED, TEXT_STRONG,
 };
 
 /// Standard durations (seconds).
-pub const HOVER_S: f32 = 0.085;
-pub const TOGGLE_S: f32 = 0.14;
-pub const PANEL_S: f32 = 0.18;
-pub const FADE_S: f32 = 0.11;
-pub const SLIDE_S: f32 = 0.16;
+pub const HOVER_S: f32 = 0.15;
+pub const TOGGLE_S: f32 = 0.19;
+pub const PANEL_S: f32 = 0.235;
+pub const FADE_S: f32 = 0.175;
 
 #[cfg(not(test))]
 static MOTION: AtomicBool = AtomicBool::new(true);
@@ -49,97 +45,91 @@ pub fn enabled() -> bool {
     motion_cell(|m| m.load(Ordering::Relaxed))
 }
 
-/// Cubic ease-out: responsive start, gentle settle.
-#[inline]
-pub fn ease_out_cubic(x: f32) -> f32 {
-    let x = x.clamp(0.0, 1.0);
-    1.0 - (1.0 - x).powi(3)
-}
-
-/// Ease-out in both directions (opening and closing start immediately and settle softly).
-#[inline]
-pub fn ease_bi(raw: f32, opening: bool) -> f32 {
-    if opening { ease_out_cubic(raw) } else { 1.0 - ease_out_cubic(1.0 - raw) }
-}
-
-/// Smooth gamma-space colour blend from `a` to `b` by `t` in `0..=1`.
-#[inline]
 pub fn mix(a: impl Into<Color32>, b: impl Into<Color32>, t: f32) -> Color32 {
-    a.into().lerp_to_gamma(b.into(), t.clamp(0.0, 1.0))
+    a.into().lerp_to_gamma(b.into(), t.clamp(0., 1.))
 }
 
-/// First-frame-safe boolean animation. If `id` was not visible on the previous
-/// pass (or motion is off), snaps immediately to `on` without replaying an old
-/// transition.
-pub fn anim_bool(ui: &Ui, id: Id, on: bool, secs: f32) -> f32 {
-    let pass = ui.ctx().cumulative_pass_nr();
-    let seen = id.with("velor-seen");
-    let shown_before = ui.data_mut(|d| {
-        let last = d.get_temp::<u64>(seen);
-        d.insert_temp(seen, pass);
-        last.is_some_and(|l| l.saturating_add(1) >= pass)
-    });
-    let dur = if shown_before && enabled() { secs } else { 0.0 };
-    ui.ctx().animate_bool_with_time(id, on, dur)
+/// Store the last displayed position on reversal. Reapplying an easing
+/// curve in the other direction to the old progress would jump mid-flight.
+#[derive(Clone, Copy)]
+struct Track {
+    pass: u64,
+    since: f64,
+    start: f32,
+    target: f32,
+    value: f32,
 }
 
-/// Smooth eased hover factor (`0.0..=1.0`).
-pub fn hover_t(ui: &Ui, id: Id, hot: bool) -> f32 {
-    ease_bi(anim_bool(ui, id.with("velor-hov"), hot, HOVER_S), hot)
-}
-
-/// Smooth eased toggle factor (`0.0..=1.0`).
-pub fn toggle_t(ui: &Ui, id: Id, on: bool) -> f32 {
-    ease_bi(anim_bool(ui, id.with("velor-tog"), on, TOGGLE_S), on)
-}
-
-/// Smooth eased panel reveal factor (`0.0..=1.0`), returning `(eased_t, raw)`.
-pub fn panel_t(ui: &Ui, id: Id, open: bool) -> (f32, f32) {
-    let raw = anim_bool(ui, id.with("velor-pnl"), open, PANEL_S);
-    (ease_bi(raw, open), raw)
-}
-
-/// Smooth opacity fade-in (`0.0..=1.0`) when a popup or overlay appears.
-pub fn fade_in(ui: &Ui, id: Id) -> f32 {
-    let key = id.with("velor-fade");
-    let pass = ui.ctx().cumulative_pass_nr();
-    let (now, half_frame) = ui.input(|i| (i.time, i.predicted_dt * 0.5));
-    let since = ui.data_mut(|d| {
-        let since = match d.get_temp::<(u64, f64)>(key) {
-            Some((last, since)) if last.saturating_add(1) >= pass => since,
-            _ => now,
-        };
-        d.insert_temp(key, (pass, since));
-        since
-    });
-    if !enabled() {
-        return 1.0;
+impl Track {
+    fn new(pass: u64, time: f64, value: f32) -> Self {
+        Self { pass, since: time, start: value, target: value, value }
     }
-    let x = (((now - since) as f32 + half_frame) / FADE_S).clamp(0.0, 1.0);
-    if x < 1.0 {
+    fn sample(&mut self, pass: u64, time: f64, goal: f32, duration: f32) -> f32 {
+        if duration <= 0. || self.pass.saturating_add(1) < pass {
+            *self = Self::new(pass, time, goal);
+        } else if self.target != goal {
+            self.since = time;
+            self.start = self.value;
+            self.target = goal;
+        }
+        self.pass = pass;
+        if self.value != self.target {
+            let t = (((time - self.since) as f32) / duration).clamp(0., 1.);
+            self.value = if t >= 1. { goal } else { self.start + (goal - self.start) * (1. - (1. - t).powi(3)) };
+        }
+        self.value
+    }
+}
+
+pub fn anim_f32(ui: &Ui, id: Id, goal: f32, secs: f32) -> f32 {
+    let pass = ui.ctx().cumulative_pass_nr();
+    let time = ui.input(|i| i.time);
+    let secs = if enabled() { secs } else { 0. };
+    let v = ui.data_mut(|d| d.get_temp_mut_or_insert_with(id.with("track"), || Track::new(pass, time, goal)).sample(pass, time, goal, secs));
+    if v != goal {
         ui.ctx().request_repaint();
     }
-    ease_out_cubic(x)
+    v
 }
 
-/// Smooth scalar interpolation toward `target` over `secs`, snapping on first
-/// appearance or when motion is off, and stopping repaints once settled.
-pub fn anim_f32(ui: &Ui, id: Id, target: f32, secs: f32) -> f32 {
+pub fn hover_t(ui: &Ui, id: Id, hot: bool) -> f32 {
+    anim_f32(ui, id.with("hover"), hot as u8 as f32, HOVER_S)
+}
+pub fn toggle_t(ui: &Ui, id: Id, on: bool) -> f32 {
+    anim_f32(ui, id.with("active"), on as u8 as f32, TOGGLE_S)
+}
+pub fn panel_t(ui: &Ui, id: Id, open: bool) -> f32 {
+    anim_f32(ui, id.with("reveal"), open as u8 as f32, PANEL_S)
+}
+pub fn press(ui: &Ui, r: &Response) -> f32 {
+    anim_f32(ui, r.id.with("down"), r.is_pointer_button_down_on() as u8 as f32, 0.095)
+}
+
+pub fn entrance(ui: &Ui, id: Id, duration: f32) -> f32 {
+    if !enabled() {
+        return 1.;
+    }
     let pass = ui.ctx().cumulative_pass_nr();
-    let seen = id.with("velor-f32-seen");
-    let shown_before = ui.data_mut(|d| {
-        let last = d.get_temp::<u64>(seen);
-        d.insert_temp(seen, pass);
-        last.is_some_and(|l| l.saturating_add(1) >= pass)
+    let (time, dt) = ui.input(|i| (i.time, i.predicted_dt));
+    let start = ui.data_mut(|d| {
+        let state = d.get_temp_mut_or_insert_with(id.with("entry"), || (pass, time));
+        if state.0.saturating_add(1) < pass {
+            state.1 = time;
+        }
+        state.0 = pass;
+        state.1
     });
-    let dur = if shown_before && enabled() { secs } else { 0.0 };
-    ui.ctx().animate_value_with_time(id, target, dur)
+    let t = (((time - start) as f32 + dt * 0.5) / duration).clamp(0., 1.);
+    if t < 1. {
+        ui.ctx().request_repaint();
+    }
+    1. - (1. - t).powi(3)
 }
-
-// ------------------------------------------------------------ brand asset
+pub fn fade_in(ui: &Ui, id: Id) -> f32 {
+    entrance(ui, id, FADE_S)
+}
 
 const LOGO_64_PNG: &[u8] = include_bytes!("../assets/icon-64.png");
-const LOGO_128_PNG: &[u8] = include_bytes!("../assets/icon-128.png");
 
 fn decode_png(bytes: &[u8]) -> Option<egui::ColorImage> {
     let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
@@ -162,233 +152,157 @@ fn decode_png(bytes: &[u8]) -> Option<egui::ColorImage> {
     Some(egui::ColorImage::from_rgba_unmultiplied([info.width as usize, info.height as usize], &rgba))
 }
 
-/// Cached GPU texture for Velor's Ember icon (`large`: 128px, else 64px).
-pub fn brand_logo(ctx: &egui::Context, large: bool) -> Option<TextureHandle> {
-    let id = Id::unique(if large { "velor-brand-logo-128" } else { "velor-brand-logo-64" });
+/// One texture for the wordmark and the File button, including at 2x DPI.
+fn brand_logo(ctx: &egui::Context) -> Option<TextureHandle> {
+    let id = Id::unique("velor-brand-logo-64");
     if let Some(tex) = ctx.data(|d| d.get_temp::<TextureHandle>(id)) {
         return Some(tex);
     }
-    let img = decode_png(if large { LOGO_128_PNG } else { LOGO_64_PNG })?;
-    let tex = ctx.load_texture(
-        if large { "velor-logo-128" } else { "velor-logo-64" },
-        img,
-        egui::TextureOptions::LINEAR,
-    );
+    let tex = ctx.load_texture("velor-logo-64", decode_png(LOGO_64_PNG)?, egui::TextureOptions::LINEAR);
     ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
     Some(tex)
 }
 
-// ------------------------------------------------------------ shared widgets
+pub fn brand_mark(ui: &Ui, r: Rect) {
+    if let Some(texture) = brand_logo(ui.ctx()) {
+        ui.painter().image(texture.id(), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+    }
+}
 
-/// Crisp modern icon button with animated hover/active states and optional
-/// accent badge dot (e.g. unsaved indicator on Save).
+/// Named, keyboard accessible switch for persistent preferences.
+pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
+    let width = ui.available_width();
+    let g = ui.painter().layout(label.into(), FontId::proportional(13.5), *TEXT, (width - 52.).max(40.));
+    let (r, mut resp) = ui.allocate_exact_size(Vec2::new(width, g.size().y.max(26.)), Sense::click());
+    if resp.clicked() {
+        *on = !*on;
+        resp.mark_changed();
+    }
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, ui.is_enabled(), *on, label));
+    let t = toggle_t(ui, resp.id, *on);
+    let h = hover_t(ui, resp.id, resp.hovered() || resp.has_focus());
+    let p = ui.painter();
+    let center = r.left_center() + Vec2::new(18., 0.);
+    let rail = Rect::from_center_size(center, Vec2::new(36., 20.));
+    let bg = mix(mix(TEXT_DISABLED, TEXT_DIM, h), ACCENT_FILL, t);
+    p.rect_filled(rail, 10, bg);
+    if resp.has_focus() || theme::is_high_contrast() {
+        p.rect_stroke(rail.expand(2.), 12, Stroke::new(1.2, *ACCENT), StrokeKind::Outside);
+    }
+    p.circle_filled(center + Vec2::new(16. * t - 8., 0.), 7.1 + h * 0.55, mix(CHROME_BG, theme::ON_ACCENT_FILL, t));
+    p.galley(r.left_center() + Vec2::new(47., -g.size().y / 2.), g, *TEXT);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+pub struct Feedback {
+    pub ink: Color32,
+    pub scale: f32,
+    pub warmth: f32,
+}
+
+/// A press compresses the drawing inside a fixed, keyboard-accessible target.
+pub fn feedback(ui: &Ui, r: &Response, rect: Rect, selected: bool) -> Feedback {
+    let hot = ui.is_enabled() && (r.hovered() || r.has_focus());
+    let h = hover_t(ui, r.id, hot);
+    let a = toggle_t(ui, r.id, selected);
+    let down = press(ui, r);
+    let p = ui.painter();
+    let bg = mix(mix(HOVER.gamma_multiply(h), ACCENT_SOFT, a), PRESSED, down);
+    let focus = r.has_focus() || theme::is_high_contrast() && (selected || hot);
+    let edge = if focus { Stroke::new(1.5, *ACCENT) } else { Stroke::NONE };
+    p.rect(rect.shrink(down * 1.3), 9, bg, edge, StrokeKind::Inside);
+    let ink = if !ui.is_enabled() { *TEXT_DISABLED } else { mix(mix(TEXT, TEXT_STRONG, h), ACCENT, a) };
+    Feedback { ink, scale: 1. + 0.065 * h - 0.18 * down, warmth: h }
+}
+
 pub fn icon_btn(ui: &mut Ui, icon: Icon, size: Vec2, selected: bool, tip: &str) -> Response {
     icon_btn_badge(ui, icon, size, selected, false, tip)
 }
 
-/// Icon button with optional top-right accent dot badge.
 pub fn icon_btn_badge(ui: &mut Ui, icon: Icon, size: Vec2, selected: bool, badge: bool, tip: &str) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let enabled = ui.is_enabled();
-    let hot = enabled && (resp.hovered() || resp.has_focus());
-    let pressed = enabled && resp.is_pointer_button_down_on();
-    let hov = hover_t(ui, resp.id, hot);
-    let sel = toggle_t(ui, resp.id, selected);
+    let (rect, r) = ui.allocate_exact_size(size, Sense::click());
     if ui.is_rect_visible(rect) {
-        let p = ui.painter();
-        let hc = theme::is_high_contrast();
-        let fill = if !enabled {
-            Color32::TRANSPARENT
-        } else if pressed {
-            if selected { mix(ACCENT_SOFT, ACCENT, 0.20) } else { *PRESSED }
-        } else {
-            let hover_fill = HOVER.gamma_multiply(hov);
-            let sel_fill = mix(ACCENT_SOFT, ACCENT, 0.08 * hov);
-            mix(hover_fill, sel_fill, sel)
-        };
-        let stroke = if !enabled {
-            Stroke::NONE
-        } else if hc && selected {
-            Stroke::new(1.0, *ACCENT)
-        } else if hc && (hot || pressed) {
-            Stroke::new(1.0, *HOVER_EDGE)
-        } else {
-            Stroke::NONE
-        };
-        if fill.a() > 0 || stroke != Stroke::NONE {
-            p.rect(rect, CornerRadius::same(RADIUS), fill, stroke, StrokeKind::Inside);
-        }
-        let color = if !enabled {
-            *TEXT_DISABLED
-        } else {
-            mix(mix(TEXT, TEXT_STRONG, hov), ACCENT, sel)
-        };
-        let icon_sz = (size.x.min(size.y) * 0.56).clamp(14.0, 16.5);
-        icons::paint(p, Rect::from_center_size(rect.center(), Vec2::splat(icon_sz)), icon, color);
-        if badge && enabled {
-            let dot = Pos2::new(rect.right() - 6.0, rect.top() + 6.0);
-            p.circle_filled(dot, 3.0, *ACCENT);
+        let f = feedback(ui, &r, rect, selected);
+        let side = (size.min_elem() * 0.59).clamp(12., 23.) * f.scale;
+        icons::paint(ui.painter(), Rect::from_center_size(rect.center(), Vec2::splat(side)), icon, f.ink);
+        let mark = toggle_t(ui, r.id.with("dot"), badge);
+        if mark > 0.01 {
+            let c = rect.right_top() + Vec2::new(-5., 5.);
+            ui.painter().circle_filled(c, 5. * mark, *CHROME_BG);
+            ui.painter().circle_filled(c, 3.5 * mark, *ACCENT);
         }
     }
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, selected, tip));
-    resp.on_hover_text(tip)
+    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, tip));
+    r.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// Sleek compact ribbon tool button: crisp 15px vector icon +
-/// short label + optional dropdown chevron, fixed height (`28px`), smooth hover
-/// and selected accent tint, zero border clutter.
 pub fn ribbon_btn(ui: &mut Ui, icon: Icon, label: &str, selected: bool, dropdown: bool, tip: &str) -> Response {
-    let font = FontId::proportional(12.5);
-    let galley = if label.is_empty() {
-        None
-    } else {
-        Some(ui.painter().layout_no_wrap(label.to_owned(), font, Color32::PLACEHOLDER))
-    };
-    let text_w = galley.as_ref().map_or(0.0, |g| g.size().x);
-    let pad_l = 8.0;
-    let pad_r = if dropdown { 6.0 } else { 9.0 };
-    let icon_w = 15.0;
-    let gap = if text_w > 0.0 { 6.0 } else { 0.0 };
-    let chev_w = if dropdown { 11.0 } else { 0.0 };
-    let w = pad_l + icon_w + gap + text_w + chev_w + pad_r;
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 28.0), Sense::click());
-    let enabled = ui.is_enabled();
-    let hot = enabled && (resp.hovered() || resp.has_focus());
-    let pressed = enabled && resp.is_pointer_button_down_on();
-    let hov = hover_t(ui, resp.id, hot);
-    let sel = toggle_t(ui, resp.id, selected);
+    let g = ui.painter().layout_no_wrap(label.into(), theme::semibold(13.), Color32::PLACEHOLDER);
+    let arrow = if dropdown { 16. } else { 0. };
+    let w = if label.is_empty() { 34. } else { 43. + g.size().x };
+    let (rect, r) = ui.allocate_exact_size(Vec2::new(w + arrow, 34.), Sense::click());
     if ui.is_rect_visible(rect) {
-        let p = ui.painter();
-        let hc = theme::is_high_contrast();
-        let fill = if !enabled {
-            Color32::TRANSPARENT
-        } else if pressed {
-            if selected { mix(ACCENT_SOFT, ACCENT, 0.20) } else { *PRESSED }
-        } else {
-            mix(HOVER.gamma_multiply(hov), mix(ACCENT_SOFT, ACCENT, 0.08 * hov), sel)
-        };
-        let stroke = if hc && selected {
-            Stroke::new(1.0, *ACCENT)
-        } else if hc && (hot || pressed) {
-            Stroke::new(1.0, *HOVER_EDGE)
-        } else {
-            Stroke::NONE
-        };
-        if fill.a() > 0 || stroke != Stroke::NONE {
-            p.rect(rect, CornerRadius::same(RADIUS), fill, stroke, StrokeKind::Inside);
-        }
-        let icon_col = if !enabled {
-            *TEXT_DISABLED
-        } else {
-            mix(mix(TEXT_DIM, TEXT_STRONG, hov), ACCENT, sel)
-        };
-        let text_col = if !enabled {
-            *TEXT_DISABLED
-        } else {
-            mix(mix(TEXT, TEXT_STRONG, hov), ACCENT, sel)
-        };
-        let icon_rect = Rect::from_center_size(Pos2::new(rect.left() + pad_l + icon_w * 0.5, rect.center().y), Vec2::splat(icon_w));
-        icons::paint(p, icon_rect, icon, icon_col);
-        if let Some(g) = galley {
-            let x = rect.left() + pad_l + icon_w + gap;
-            let y = rect.center().y - g.size().y * 0.5;
-            p.galley(Pos2::new(x, y), g, text_col);
+        let f = feedback(ui, &r, rect, selected);
+        let ic = rect.left_center() + Vec2::new(17., 0.);
+        icons::paint(ui.painter(), Rect::from_center_size(ic, Vec2::splat(18.5 * f.scale)), icon, f.ink);
+        if !label.is_empty() {
+            ui.painter().galley(rect.left_center() + Vec2::new(33., -g.size().y * 0.5), g, f.ink);
         }
         if dropdown {
-            let cx = rect.right() - pad_r - 3.5;
-            let cy = rect.center().y + 0.5;
-            let chev_col = if !enabled { *TEXT_DISABLED } else { mix(TEXT_DIM, text_col, hov.max(sel)) };
-            p.line(
-                vec![Pos2::new(cx - 2.6, cy - 1.3), Pos2::new(cx, cy + 1.5), Pos2::new(cx + 2.6, cy - 1.3)],
-                Stroke::new(1.25, chev_col),
-            );
+            let arrow = rect.right_center() + Vec2::new(-13., 0.8 * f.warmth);
+            icons::paint(ui.painter(), Rect::from_center_size(arrow, Vec2::splat(13.)), Icon::Caret, f.ink);
         }
     }
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, selected, if tip.is_empty() { label } else { tip }));
-    if tip.is_empty() { resp } else { resp.on_hover_text(tip) }
-}
-
-/// Primary vibrant CTA button (white text on royal cobalt fill, smooth hover).
-pub fn primary_btn(ui: &mut Ui, label: &str, min_size: Vec2) -> Response {
-    let font = theme::semibold(13.0);
-    let galley = ui.painter().layout_no_wrap(label.to_owned(), font, Color32::PLACEHOLDER);
-    let size = Vec2::new((galley.size().x + 24.0).max(min_size.x), min_size.y.max(30.0));
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let enabled = ui.is_enabled();
-    let hot = enabled && (resp.hovered() || resp.has_focus());
-    let pressed = enabled && resp.is_pointer_button_down_on();
-    let hov = hover_t(ui, resp.id, hot);
-    if ui.is_rect_visible(rect) {
-        let p = ui.painter();
-        let fill = if !enabled {
-            FIELD_EDGE.gamma_multiply(0.55)
-        } else if pressed {
-            mix(ACCENT_FILL, Color32::BLACK, 0.14)
-        } else {
-            mix(ACCENT_FILL, Color32::WHITE, 0.08 * hov)
-        };
-        p.rect_filled(rect, CornerRadius::same(RADIUS), fill);
-        let tc = if enabled { *ON_ACCENT_FILL } else { *TEXT_DISABLED };
-        p.galley(Pos2::new(rect.center().x - galley.size().x * 0.5, rect.center().y - galley.size().y * 0.5), galley, tc);
+    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, if tip.is_empty() { label } else { tip }));
+    let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
+    if tip.is_empty() {
+        r
+    } else {
+        r.on_hover_text(tip)
     }
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
-    resp
 }
 
-/// Modern unified pill-track segmented control: recessed pill track with a
-/// smooth elevated active pill inside. Returns `Some(new_val)` when changed.
-pub fn segmented_pill<V: PartialEq + Copy>(ui: &mut Ui, id_salt: &str, current: V, options: &[(V, &str)]) -> Option<V> {
+/// Shared moving selection for language, theme, scale and document settings.
+pub fn segmented_pill<V: PartialEq + Copy>(ui: &mut Ui, salt: &str, current: V, options: &[(V, &str)]) -> Option<V> {
+    let id = ui.next_auto_id().with(salt);
+    let font = theme::semibold(12.5);
+    let widths: Vec<_> =
+        options.iter().map(|(_, label)| (ui.painter().layout_no_wrap(label.to_string(), font.clone(), *TEXT).size().x + 18.).max(40.)).collect();
+    let (track, _) = ui.allocate_exact_size(Vec2::new(widths.iter().sum::<f32>() + 6., 32.), Sense::hover());
+    ui.painter().rect_filled(track, 10, *HOVER);
+    let mut left = track.left() + 3.;
+    let rects: Vec<_> = widths
+        .iter()
+        .map(|&w| {
+            let r = Rect::from_min_size(Pos2::new(left, track.top() + 3.), Vec2::new(w, 26.));
+            left += w;
+            r
+        })
+        .collect();
+    if let Some(i) = options.iter().position(|(v, _)| *v == current) {
+        let r = rects[i];
+        let x = anim_f32(ui, id.with("left"), r.left() - track.left(), TOGGLE_S);
+        let w = anim_f32(ui, id.with("width"), r.width(), TOGGLE_S);
+        let thumb = Rect::from_min_size(Pos2::new(track.left() + x, r.top()), Vec2::new(w, 26.));
+        let edge = if theme::is_high_contrast() { *ACCENT } else { *CHROME_EDGE };
+        ui.painter().rect(thumb, 8, *CHROME_BG, Stroke::new(1., edge), StrokeKind::Inside);
+    }
     let mut out = None;
-    let frame = egui::Frame::new()
-        .fill(*FIELD_BG)
-        .stroke(Stroke::new(1.0, *CHROME_EDGE))
-        .corner_radius(CornerRadius::same(RADIUS + 1))
-        .inner_margin(egui::Margin::same(2));
-    frame.show(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            for (idx, &(v, text)) in options.iter().enumerate() {
-                let on = v == current;
-                let font = if on { theme::semibold(12.5) } else { FontId::proportional(12.5) };
-                let galley = ui.painter().layout_no_wrap(text.to_owned(), font, Color32::PLACEHOLDER);
-                let size = Vec2::new((galley.size().x + 18.0).max(46.0), 24.0);
-                let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-                let enabled = ui.is_enabled();
-                let hot = enabled && (resp.hovered() || resp.has_focus());
-                let hov = hover_t(ui, Id::unique((id_salt, idx)), hot);
-                let sel = toggle_t(ui, Id::unique((id_salt, "sel", idx)), on);
-                if ui.is_rect_visible(rect) {
-                    let p = ui.painter();
-                    let active_bg = if theme::is_high_contrast() {
-                        *ACCENT_SOFT
-                    } else if theme::is_light() {
-                        *SURFACE_BG
-                    } else {
-                        mix(SURFACE_BG, HOVER, 0.65)
-                    };
-                    let fill = mix(HOVER.gamma_multiply(hov * 0.7), active_bg, sel);
-                    let stroke = if sel > 0.05 {
-                        Stroke::new(1.0, mix(Color32::TRANSPARENT, if theme::is_high_contrast() { *ACCENT } else { *FIELD_EDGE }, sel))
-                    } else {
-                        Stroke::NONE
-                    };
-                    if fill.a() > 0 || stroke != Stroke::NONE {
-                        p.rect(rect, CornerRadius::same(RADIUS_SM), fill, stroke, StrokeKind::Inside);
-                    }
-                    let tc = if !enabled {
-                        *TEXT_DISABLED
-                    } else {
-                        mix(mix(TEXT_DIM, TEXT, hov), if theme::is_high_contrast() { *ACCENT } else { *TEXT_STRONG }, sel)
-                    };
-                    p.galley(Pos2::new(rect.center().x - galley.size().x * 0.5, rect.center().y - galley.size().y * 0.5), galley, tc);
-                }
-                resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, enabled, on, text));
-                if resp.clicked() && !on {
-                    out = Some(v);
-                }
-            }
-        });
-    });
+    for (i, &(v, text)) in options.iter().enumerate() {
+        let rect = rects[i];
+        let r = ui.interact(rect, id.with(i), Sense::click());
+        let h = hover_t(ui, r.id, r.hovered() || r.has_focus());
+        let on = toggle_t(ui, r.id, current == v);
+        let col = mix(mix(TEXT_DIM, TEXT_STRONG, h), ACCENT, on);
+        ui.painter().text(rect.center() + Vec2::new(0., press(ui, &r)), egui::Align2::CENTER_CENTER, text, font.clone(), col);
+        if r.has_focus() {
+            ui.painter().rect_stroke(rect, 8, Stroke::new(1., *ACCENT), StrokeKind::Inside);
+        }
+        r.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, ui.is_enabled(), current == v, text));
+        if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && v != current {
+            out = Some(v);
+        }
+    }
     out
 }
 
@@ -410,65 +324,6 @@ pub fn paint_kbd(p: &egui::Painter, right_x: f32, center_y: f32, keys: &str) -> 
     w
 }
 
-/// Draw a sleek subtle drop-shadow card background (used on welcome tools & panels).
-pub fn paint_card(p: &egui::Painter, rect: Rect, radius: u8, hover: f32, pressed: bool) {
-    let fill = if pressed {
-        *PRESSED
-    } else {
-        mix(CARD_BG, HOVER, hover * 0.72)
-    };
-    let edge = mix(CARD_EDGE, HOVER_EDGE, hover);
-    p.rect(rect, CornerRadius::same(radius), fill, Stroke::new(1.0, edge), StrokeKind::Inside);
-}
-
-/// Vertical icon rail button (42px left strip) with smooth hover and a
-/// crisp left accent pill indicator when active.
-pub fn rail_btn(ui: &mut Ui, icon: Icon, active: bool, dimmed: bool, tip: &str) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(34.0, 34.0), Sense::click());
-    let enabled = ui.is_enabled();
-    let hot = enabled && (resp.hovered() || resp.has_focus());
-    let hover = hover_t(ui, resp.id.with("rh"), hot);
-    let act = toggle_t(ui, resp.id.with("ra"), active);
-    if ui.is_rect_visible(rect) {
-        let p = ui.painter();
-        let hc = crate::theme::is_high_contrast();
-        let fill = if !enabled {
-            Color32::TRANSPARENT
-        } else if resp.is_pointer_button_down_on() {
-            *PRESSED
-        } else if act > 0.01 {
-            mix(HOVER.gamma_multiply(hover), *ACCENT_SOFT, act)
-        } else {
-            HOVER.gamma_multiply(hover)
-        };
-        let stroke = if hc && active {
-            Stroke::new(1.0, *ACCENT)
-        } else if hc && hot {
-            Stroke::new(1.0, *HOVER_EDGE)
-        } else {
-            Stroke::NONE
-        };
-        if fill.a() > 0 || stroke != Stroke::NONE {
-            p.rect(rect, CornerRadius::same(RADIUS), fill, stroke, StrokeKind::Inside);
-        }
-        if act > 0.01 {
-            let h = 16.0 * act;
-            let bar = Rect::from_center_size(Pos2::new(rect.left() - 2.5, rect.center().y), Vec2::new(3.0, h));
-            p.rect_filled(bar, CornerRadius::same(2), ACCENT.gamma_multiply(act));
-        }
-        let fg = if !enabled || (dimmed && !active) {
-            mix(*TEXT_DISABLED, *TEXT_DIM, hover)
-        } else {
-            mix(mix(*TEXT_DIM, *TEXT_STRONG, hover), *ACCENT, act)
-        };
-        icons::paint(p, Rect::from_center_size(rect.center(), Vec2::splat(16.0)), icon, fg);
-    }
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, enabled, active, tip));
-    resp.on_hover_text(tip)
-}
-
-/// Interactive smooth logarithmic zoom slider for the bottom status bar.
-/// Returns `Some(new_zoom_rel)` while dragged/clicked, or `Some(1.0)` on double-click.
 pub fn zoom_slider(ui: &mut Ui, zoom_rel: f64, width: f32, tip: &str) -> Option<f64> {
     const MIN_Z: f64 = 0.25;
     const MAX_Z: f64 = 4.0;
@@ -539,36 +394,19 @@ pub fn zoom_slider(ui: &mut Ui, zoom_rel: f64, width: f32, tip: &str) -> Option<
     out
 }
 
-/// Compact pill chip showing a label and optional shortcut (e.g. Command Palette trigger in Header).
-pub fn header_pill(ui: &mut Ui, icon: Icon, label: &str, shortcut: &str, tip: &str) -> Response {
-    let label_g = ui.painter().layout_no_wrap(label.to_owned(), FontId::proportional(12.0), Color32::PLACEHOLDER);
-    let keys_g = (!shortcut.is_empty()).then(|| ui.painter().layout_no_wrap(shortcut.to_owned(), FontId::proportional(10.5), Color32::PLACEHOLDER));
-    let keys_w = keys_g.as_ref().map_or(0.0, |k| 8.0 + k.size().x + 10.0);
-    let w = 10.0 + 14.0 + 6.0 + label_g.size().x + keys_w + 8.0;
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 28.0), Sense::click());
-    let enabled = ui.is_enabled();
-    let hot = enabled && (resp.hovered() || resp.has_focus());
-    let hover = hover_t(ui, resp.id.with("hp"), hot);
-    if ui.is_rect_visible(rect) {
-        let p = ui.painter();
-        let fill = if resp.is_pointer_button_down_on() {
-            *PRESSED
-        } else {
-            mix(CARD_BG, HOVER, hover)
-        };
-        let edge = mix(FIELD_EDGE, HOVER_EDGE, hover);
-        p.rect(rect, CornerRadius::same(RADIUS), fill, Stroke::new(1.0, edge), StrokeKind::Inside);
-        let cy = rect.center().y;
-        let icon_c = mix(TEXT_DIM, TEXT_STRONG, hover);
-        icons::paint(p, Rect::from_center_size(Pos2::new(rect.left() + 17.0, cy), Vec2::splat(13.5)), icon, icon_c);
-        p.galley(Pos2::new(rect.left() + 30.0, cy - label_g.size().y * 0.5), label_g, mix(TEXT_DIM, TEXT, hover));
-        if let Some(kg) = keys_g {
-            let kw = kg.size().x + 10.0;
-            let kr = Rect::from_min_size(Pos2::new(rect.right() - 6.0 - kw, cy - 8.5), Vec2::new(kw, 17.0));
-            p.rect(kr, CornerRadius::same(4), *CHROME_BG, Stroke::new(1.0, *CHROME_EDGE), StrokeKind::Inside);
-            p.galley(Pos2::new(kr.left() + 5.0, cy - kg.size().y * 0.5), kg, *TEXT_DIM);
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn reversed_tracks_keep_position_and_come_to_rest() {
+        let mut t = Track::new(0, 0., 0.);
+        assert_eq!(t.sample(1, 0., 1., 0.2), 0.);
+        let mid = t.sample(2, 0.06, 1., 0.2);
+        assert!(mid > 0.1 && mid < 0.98);
+        assert_eq!(t.sample(3, 0.06, 0., 0.2), mid);
+        assert!(t.sample(4, 0.1, 0., 0.2) < mid);
+        assert_eq!(t.sample(5, 0.3, 0., 0.2), 0.);
+        assert_eq!(t.sample(6, 0.31, 1., 0.), 1.);
+        assert_eq!(t.sample(9, 0.32, 0., 0.2), 0.);
     }
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, tip));
-    resp.on_hover_text(tip)
 }

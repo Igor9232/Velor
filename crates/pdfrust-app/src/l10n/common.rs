@@ -55,28 +55,17 @@ texts! { pub enum T {
 
     // Modern Ribbon & Header.
     MenuFile = "File", "Datoteka";
-    TabHome = "Home", "Početak";
+    TabRead = "Read", "Čitaj";
     TabAnnotate = "Annotate", "Bilješke";
     TabEdit = "Edit", "Uredi";
-    TabPage = "Page", "Stranice";
+    TabPage = "Pages", "Stranice";
     TabTools = "Tools", "Alati";
     TipSwitchLight = "Switch to light theme", "Prebaci na svijetlu temu";
     TipSwitchDark = "Switch to dark theme", "Prebaci na tamnu temu";
-    TipCollapseRibbon = "Hide tool ribbon", "Sakrij traku alata";
-    TipExpandRibbon = "Show tool ribbon", "Prikaži traku alata";
+    TipCollapseRibbon = "Hide tools", "Sakrij alate";
+    TipExpandRibbon = "Show tools", "Prikaži alate";
     TipPalette = "Command palette  (Ctrl+K)", "Paleta naredbi  (Ctrl+K)";
-    PaletteChip = "Commands", "Naredbe";
-    RibbonSelect = "Select", "Odabir";
-    RibbonHand = "Hand", "Ruka";
-    RibbonFitWidth = "Fit width", "Širina";
-    RibbonFitPage = "Fit page", "Stranica";
-    RibbonFitVisible = "Fit content", "Sadržaj";
-    RibbonRotateL = "Rotate left", "Ulijevo";
-    RibbonRotateR = "Rotate right", "Udesno";
-    RibbonReadMode = "Reading", "Čitanje";
-    RibbonReflow = "Reflow", "Tekst";
-    RibbonPresent = "Present", "Prezentacija";
-    RibbonViewTools = "More", "Više";
+    PaletteChip = "Find a tool", "Pronađi alat";
     RibbonEditContent = "Edit text & objects", "Uredi tekst i objekte";
     RibbonFormDesign = "Edit form", "Uredi obrazac";
     RibbonFormData = "Form data", "Podaci obrasca";
@@ -98,7 +87,7 @@ texts! { pub enum T {
     RibbonProtect = "Protect", "Zaštiti";
     RibbonOptimize = "Optimize", "Optimiziraj";
     RibbonCompare = "Compare", "Usporedi";
-    RibbonPrepress = "Print prod.", "Tisak";
+    RibbonPrepress = "Prepress", "Tisak";
     RibbonExport = "Export", "Izvezi";
 
     // Status bar & navigation rail.
@@ -115,8 +104,12 @@ texts! { pub enum T {
     TipNewTab = "Open another PDF  (Ctrl+O)", "Otvori još jedan PDF  (Ctrl+O)";
 
     // Welcome dashboard.
-    WelcomeSubtitle = "Fast, GPU-accelerated PDF reader and editor", "Brz, GPU-ubrzan PDF čitač i uređivač";
-    QuickTools = "QUICK TOOLS", "BRZI ALATI";
+    CreateGroup = "Create", "Izradi";
+    OrganizeGroup = "Organize", "Organiziraj";
+    LocalSettings = "Settings", "Postavke";
+    LibrarySearch = "Filter by name or folder", "Filtriraj po nazivu ili mapi";
+    LibraryEmpty = "No matching files", "Nema odgovarajućih datoteka";
+    ViewTools = "View options", "Mogućnosti prikaza";
     ToolMergeTitle = "Merge PDFs", "Spoji PDF-ove";
     ToolMergeDesc = "Combine multiple files into one", "Spojite više datoteka u jednu";
     ToolImagesTitle = "Images to PDF", "Slike u PDF";
@@ -125,21 +118,20 @@ texts! { pub enum T {
     ToolBlankDesc = "Create an empty document", "Izradite prazan dokument";
     ToolTextTitle = "Text to PDF", "Tekst u PDF";
     ToolTextDesc = "Turn a plain text file into PDF", "Pretvorite tekstnu datoteku u PDF";
-    ToolClipTitle = "From Clipboard", "Iz međuspremnika";
+    ToolClipTitle = "From clipboard", "Iz međuspremnika";
     ToolClipDesc = "Make a PDF from a copied image", "Izradite PDF iz kopirane slike";
     ToolCompareTitle = "Compare PDFs", "Usporedi PDF-ove";
     ToolCompareDesc = "Inspect text and page differences", "Pronađite razlike teksta i stranica";
-    Clear = "Clear", "Očisti";
-    NoRecentHint = "Recently opened PDFs will appear here.", "Nedavno otvoreni PDF-ovi prikazat će se ovdje.";
+    Clear = "Clear list", "Očisti popis";
 
     // Document area.
     Opening = "Opening {0}…", "Otvaram {0}…";
     DropToOpen = "Drop to open", "Ispustite za otvaranje";
-    WelcomeTitle = "Open a PDF", "Otvorite PDF";
-    WelcomeHint = "Drop a file anywhere in this window, or choose one.", "Ispustite datoteku bilo gdje u ovaj prozor ili je odaberite.";
-    WelcomeOpen = "Open file…", "Otvori datoteku…";
-    Recent = "RECENT", "NEDAVNO";
-    RecentPage = "page {0}", "stranica {0}";
+    WelcomeTitle = "Drop a PDF here", "Povucite PDF ovamo";
+    WelcomeHint = "You can open several files at once.", "Možete otvoriti više datoteka odjednom.";
+    WelcomeOpen = "Browse files", "Odaberi datoteku";
+    Recent = "Recent files", "Nedavne datoteke";
+    RecentPage = "Page {0}", "Stranica {0}";
     CouldNotOpen = "Could not open {0}", "Nije moguće otvoriti {0}";
     ErrorHint = "Drop another PDF or press Ctrl+O", "Ispustite drugi PDF ili pritisnite Ctrl+O";
 
@@ -150,6 +142,8 @@ texts! { pub enum T {
     CloseEsc = "Close  (Esc)", "Zatvori  (Esc)";
     Searching = "Searching…", "Traženje…";
     NoResults = "No results", "Nema rezultata";
+    SearchOptions = "Search options and folders", "Mogućnosti pretraživanja i mape";
+    IgnoreMarks = "Ignore diacritics", "Zanemari dijakritike";
     SearchCase = "Match case", "Razlikuj velika i mala slova";
     SearchWord = "Whole words only", "Samo cijele riječi";
     SearchDiacritics = "Ignore diacritics (c also finds č and ć)", "Zanemari dijakritičke znakove (c pronalazi i č i ć)";

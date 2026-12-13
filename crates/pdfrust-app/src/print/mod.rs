@@ -186,6 +186,7 @@ pub struct Printing {
     /// The paper and name of the printer last used.
     last_paper: Option<(Paper, String)>,
     preview: preview::Preview,
+    preview_only: bool,
     /// "Printing is in progress" is asked before closing.
     confirm_close: bool,
     /// The user chose to cancel and close: close once the job ended.
@@ -203,6 +204,7 @@ impl Printing {
             doc: None,
             title: String::new(),
             preview: preview::Preview::new(wake.clone()),
+            preview_only: false,
             wake,
             options: Options::default(),
             dialog: false,
@@ -294,6 +296,7 @@ impl Printing {
         if self.job.is_none() {
             self.apply_doc_defaults();
             self.dialog = true;
+            self.preview_only = false;
             self.preview.sheet = 0;
         }
     }

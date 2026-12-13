@@ -890,9 +890,11 @@ impl BoxDialog {
                 close = toolkit::done_ui(ui, &d, actions);
                 return;
             }
-            let max_h = (ui.ctx().content_rect().height() - 260.0).clamp(160.0, 520.0);
-            toolkit::scroll(ui, "pdfrust-box-fields", max_h, |ui| ui.add_enabled_ui(self.flow.idle(), |ui| self.fields(ui)));
-            self.flow.status_ui(ui);
+            let max_h = toolkit::form_height(ui).min(550.0);
+            toolkit::scroll(ui, "pdfrust-box-fields", max_h, |ui| {
+                ui.add_enabled_ui(self.flow.idle(), |ui| self.fields(ui));
+                self.flow.status_ui(ui);
+            });
             toolkit::button_row(ui, |ui| {
                 if !self.flow.buttons(ui, wake) {
                     if let Some(l) = self.flow.pending_label() {

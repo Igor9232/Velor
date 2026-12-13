@@ -1,13 +1,15 @@
-//! egui user interface: unified modern header, contextual
-//! ribbon tabs, collapsible icon rail & navigation sidebar, bottom status bar
-//! with zoom slider, welcome dashboard, search bar, menus, dialogs, and HUD.
+//! Main window layout, workspace tools, document navigation and overlays.
+
+mod dock;
+mod header;
+mod welcome;
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use egui::{
-    Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Id, Key, Layout, Margin, Popup, Pos2, Rect, RichText,
-    Sense, Stroke, StrokeKind, TextEdit, UiBuilder, Vec2,
+    vec2, Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Id, Key, Layout, Margin, Popup, Pos2, Rect, RichText, Sense, Stroke,
+    StrokeKind, TextEdit, UiBuilder, Vec2,
 };
 use pdfrust_render::FrameStats;
 
@@ -17,13 +19,12 @@ use crate::l10n::{Plural, Text};
 use crate::motion;
 use crate::recent::Entry;
 use crate::theme::{
-    ACCENT, ACCENT_SOFT, CARD_BG, CARD_EDGE, CHROME_BG, CHROME_EDGE, DANGER, DROP_FILL, HOVER, HOVER_EDGE, PAGE_EDGE,
-    PLACEHOLDER, POPUP_BG, POPUP_EDGE, PRESSED, RADIUS, RADIUS_LG, RADIUS_SM, RAIL_W, RIBBON_H, SIDEBAR_W, STATUSBAR_H,
-    SUB_RIBBON_H, SURFACE_BG, TEXT, TEXT_DIM, TEXT_DISABLED, TEXT_STRONG, THUMB_DRAGGED, THUMB_HOVERED, THUMB_IDLE,
-    TOOLBAR_H,
+    ACCENT, ACCENT_SOFT, CARD_BG, CARD_EDGE, CHROME_BG, CHROME_EDGE, DANGER, DROP_FILL, HOVER, HOVER_EDGE, PAGE_EDGE, PLACEHOLDER, POPUP_BG,
+    POPUP_EDGE, PRESSED, RADIUS, RADIUS_LG, RADIUS_SM, RAIL_W, RIBBON_H, SIDEBAR_W, STATUSBAR_H, SUB_RIBBON_H, SURFACE_BG, TEXT, TEXT_DIM,
+    TEXT_STRONG, THUMB_DRAGGED, THUMB_HOVERED, THUMB_IDLE, TOOLBAR_H,
 };
 use crate::thumbs::Thumbs;
-use crate::viewport::{Fit, Viewport};
+use crate::viewport::Viewport;
 
 pub use crate::theme::{CANVAS_BG as SCROLLBAR_BG, SCROLLBAR_W};
 
@@ -62,7 +63,7 @@ impl PageMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RibbonTab {
     #[default]
-    Home,
+    Read,
     Annotate,
     Edit,
     Page,
@@ -70,11 +71,11 @@ pub enum RibbonTab {
 }
 
 impl RibbonTab {
-    const ALL: [RibbonTab; 5] = [RibbonTab::Home, RibbonTab::Annotate, RibbonTab::Edit, RibbonTab::Page, RibbonTab::Tools];
+    const ALL: [RibbonTab; 5] = [RibbonTab::Read, RibbonTab::Annotate, RibbonTab::Edit, RibbonTab::Page, RibbonTab::Tools];
 
     fn label(self) -> &'static str {
         match self {
-            RibbonTab::Home => T::TabHome.get(),
+            RibbonTab::Read => T::TabRead.get(),
             RibbonTab::Annotate => T::TabAnnotate.get(),
             RibbonTab::Edit => T::TabEdit.get(),
             RibbonTab::Page => T::TabPage.get(),
@@ -269,7 +270,6 @@ pub struct Ui {
     /// `zoom_relative().to_bits()` that `zoom_text` shows.
     zoom_text_for: Option<u64>,
     count_text: String,
-    count_text_for: Option<Option<usize>>,
     hud_text: String,
     /// Grab offset (points from the thumb top) while dragging the scrollbar.
     scrollbar_grab: Option<f32>,
@@ -281,12 +281,13 @@ pub struct Ui {
     /// Tab of the side panel: thumbnails, outline, comments, ...
     side_tab: crate::nav::SideTab,
     toolbar: bool,
-    /// Active ribbon mode tab (Home / Annotate / Edit / Page / Tools).
+    /// Active workspace. Read only uses the main toolbar.
     ribbon_tab: RibbonTab,
     /// Whether the contextual ribbon strip is expanded.
     ribbon_open: bool,
-    /// Last seen `inp.edit.strip` so toggling Annotate switches to the Annotate tab.
+    /// React to external tool changes once, so the ribbon can still be collapsed.
     last_edit_strip: bool,
+    last_tool: crate::edit::Tool,
     dialog: Option<Dialog>,
     /// Give the page field the keyboard focus on the next run.
     focus_page: bool,
@@ -299,6 +300,7 @@ pub struct Ui {
     thumb_box_h: Option<(usize, f32)>,
 
     search_open: bool,
+    search_options_open: bool,
     search_text: String,
     /// Match case, whole word, ignore diacritics, regular expression.
     search_opts: pdfrust_scene::SearchOptions,
@@ -361,8 +363,8 @@ pub fn setup_style(ctx: &egui::Context) {
 const ZOOM_PRESETS: [u32; 8] = [50, 75, 100, 125, 150, 200, 300, 400];
 
 /// Thumbnail cell: the largest box a page image is fitted into inside our
-/// spacious 244 pt sidebar.
-const THUMB_BOX: Vec2 = Vec2::new(152.0, 196.0);
+/// navigation sidebar.
+const THUMB_BOX: Vec2 = Vec2::new(142.0, 176.0);
 const THUMB_ROW_EXTRA: f32 = 40.0;
 
 /// Height of the thumbnail box for pages of the given sizes.
@@ -380,22 +382,23 @@ impl Ui {
             zoom_text: String::new(),
             zoom_text_for: None,
             count_text: String::new(),
-            count_text_for: None,
             hud_text: String::new(),
             scrollbar_grab: None,
             paint_scrollbar: true,
             sidebar: false,
             side_tab: crate::nav::SideTab::Pages,
             toolbar: true,
-            ribbon_tab: RibbonTab::Home,
-            ribbon_open: true,
+            ribbon_tab: RibbonTab::Read,
+            ribbon_open: false,
             last_edit_strip: false,
+            last_tool: crate::edit::Tool::None,
             dialog: None,
             focus_page: false,
             thumb_rows: (0, 0),
             thumb_follow: None,
             thumb_box_h: None,
             search_open: false,
+            search_options_open: false,
             search_text: String::new(),
             // "c" finds "č" and "ć" (as a Croatian reader expects).
             search_opts: pdfrust_scene::SearchOptions { ignore_diacritics: true, ..Default::default() },
@@ -411,6 +414,7 @@ impl Ui {
     pub fn chrome_key(&self) -> u64 {
         let mut k = (self.ribbon_tab as u64) << 40;
         k |= (u64::from(self.ribbon_open)) << 44;
+        k |= u64::from(self.search_options_open) << 45;
         k |= (self.side_tab as u64) << 46;
         k
     }
@@ -522,30 +526,38 @@ impl Ui {
         let has_doc = matches!(inp.status, DocStatus::Ready { .. });
         if self.appearance != crate::theme::generation() {
             self.appearance = crate::theme::generation();
-            (self.page_text_for, self.zoom_text_for, self.count_text_for) = (None, None, None);
+            (self.page_text_for, self.zoom_text_for) = (None, None);
         }
 
         // Sync active mode tab when Annotate (`--edit-demo`, palette, or tool pick)
         // turns on externally so the user always sees the active tools.
         if has_doc {
-            if (inp.edit.strip && !self.last_edit_strip) || inp.edit.tool != crate::edit::Tool::None {
+            if (inp.edit.strip && !self.last_edit_strip) || (inp.edit.tool != crate::edit::Tool::None && self.last_tool != inp.edit.tool) {
                 self.ribbon_tab = RibbonTab::Annotate;
                 self.ribbon_open = true;
             }
-            if inp.edit.form_design && self.ribbon_tab == RibbonTab::Home {
+            if !inp.edit.strip && self.last_edit_strip && self.ribbon_tab == RibbonTab::Annotate {
+                self.ribbon_tab = RibbonTab::Read;
+                self.ribbon_open = false;
+            }
+            if inp.edit.form_design && self.ribbon_tab == RibbonTab::Read {
                 self.ribbon_tab = RibbonTab::Edit;
                 self.ribbon_open = true;
             }
             self.last_edit_strip = inp.edit.strip;
+            self.last_tool = inp.edit.tool;
         } else {
             self.last_edit_strip = false;
+            self.last_tool = crate::edit::Tool::None;
+            self.ribbon_tab = RibbonTab::Read;
+            self.ribbon_open = false;
         }
 
         let bare = has_doc && crate::present::chrome_hidden();
 
-        // ── Zone 1: Top Unified Header Bar (42 pt) ──────────────────────────
+        // ── Header ──────────────────────────
         let mut top_bottom = 0.0_f32;
-        if (self.toolbar && !bare) || !has_doc {
+        if !matches!(inp.status, DocStatus::Empty) && ((self.toolbar && !bare) || !has_doc) {
             let r = egui::Panel::top("toolbar")
                 .exact_size(TOOLBAR_H)
                 .resizable(false)
@@ -556,59 +568,6 @@ impl Ui {
             top_bottom = b.bottom();
             ui.painter().line_segment([b.left_bottom(), b.right_bottom()], Stroke::new(1.0, *CHROME_EDGE));
         }
-
-        // ── Zone 2: Contextual Mode Ribbon Strip (40 pt, collapsible) ───────
-        if has_doc && self.toolbar && !bare {
-            let (_, rib_t) = motion::panel_t(ui, Id::unique("pdfrust-ribbon-open"), self.ribbon_open);
-            let rib_h = (RIBBON_H * rib_t).round();
-            if rib_h >= 1.0 {
-                let r = egui::Panel::top("ribbon")
-                    .exact_size(rib_h)
-                    .resizable(false)
-                    .show_separator_line(false)
-                    .frame(Frame::new().fill(*SURFACE_BG).inner_margin(Margin::symmetric(10, 0)))
-                    .show(ui, |ui| {
-                        if rib_t < 0.99 {
-                            ui.multiply_opacity(rib_t);
-                        }
-                        self.ribbon_bar(ui, inp, vp, editor.as_deref_mut(), actions);
-                    });
-                let b = r.response.rect;
-                top_bottom = b.bottom();
-                ui.painter().line_segment([b.left_bottom(), b.right_bottom()], Stroke::new(1.0, *CHROME_EDGE));
-            }
-
-            // ── Zone 3: Contextual Property Sub-Ribbon (34 pt) ──────────────
-            let show_props = editor.as_deref().is_some_and(crate::editui::has_props_bar);
-            let (_, props_t) = motion::panel_t(ui, Id::unique("pdfrust-props-open"), show_props);
-            let props_h = (SUB_RIBBON_H * props_t).round();
-            if props_h >= 1.0 {
-                if let Some(ed) = editor.as_deref() {
-                    let r = egui::Panel::top("props-sub-ribbon")
-                        .exact_size(props_h)
-                        .resizable(false)
-                        .show_separator_line(false)
-                        .frame(Frame::new().fill(*CHROME_BG).inner_margin(Margin::symmetric(12, 0)))
-                        .show(ui, |ui| {
-                            if props_t < 0.99 {
-                                ui.multiply_opacity(props_t);
-                            }
-                            egui::ScrollArea::horizontal()
-                                .id_salt("props-sub-ribbon-scroll")
-                                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-                                .show(ui, |ui| {
-                                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                        crate::editui::props_sub_ribbon(ui, ed, search_hits, actions);
-                                    });
-                                });
-                        });
-                    let b = r.response.rect;
-                    top_bottom = b.bottom();
-                    ui.painter().line_segment([b.left_bottom(), b.right_bottom()], Stroke::new(1.0, *CHROME_EDGE));
-                }
-            }
-        }
-        out.toolbar_bottom = top_bottom;
 
         // ── Zone 4: Document Tab Strip + Signatures Banner ──────────────────
         if let Some(t) = inp.tabs.filter(|_| !bare) {
@@ -624,21 +583,87 @@ impl Ui {
             self.side_tab = crate::nav::SideTab::Signatures;
         }
 
-        // ── Zone 5: Bottom Status Bar (34 pt) ───────────────────────────────
+        // Put the tool switcher outside the document's coordinate system.
         if has_doc && self.toolbar && !bare {
-            let r = egui::Panel::bottom("status-bar")
-                .exact_size(STATUSBAR_H)
+            let width = if ui.available_width() < 740. { 56. } else { RAIL_W };
+            egui::Panel::left("workspaces")
+                .exact_size(width)
                 .resizable(false)
                 .show_separator_line(false)
-                .frame(Frame::new().fill(*CHROME_BG).inner_margin(Margin::symmetric(10, 0)))
-                .show(ui, |ui| self.status_bar(ui, inp, vp, actions));
-            let b = r.response.rect;
-            ui.painter().line_segment([b.left_top(), b.right_top()], Stroke::new(1.0, *CHROME_EDGE));
+                .frame(Frame::new().fill(*CHROME_BG).inner_margin(Margin::symmetric(6, 9)))
+                .show(ui, |ui| self.workspaces(ui, inp, actions));
         }
 
-        // ── Zone 6: Left Icon Rail (42 pt) + Animated Navigation Panel (244 pt) ─
+        // ── Contextual tools ───────
+        if has_doc && self.toolbar && !bare {
+            let rib_t = motion::panel_t(ui, Id::unique("pdfrust-ribbon-open"), self.ribbon_open);
+            let rib_h = (RIBBON_H * rib_t).round();
+            if rib_h >= 1.0 {
+                let r = egui::Panel::top("ribbon")
+                    .exact_size(rib_h)
+                    .resizable(false)
+                    .show_separator_line(false)
+                    .frame(Frame::new().fill(*SURFACE_BG).inner_margin(Margin::symmetric(10, 0)))
+                    .show(ui, |ui| {
+                        if rib_t < 0.99 {
+                            ui.multiply_opacity(rib_t);
+                        }
+                        let reveal = motion::fade_in(ui, Id::unique(("show-context", self.ribbon_tab as u8)));
+                        ui.multiply_opacity(reveal);
+                        let mut rect = ui.max_rect();
+                        rect.max.y = rect.min.y + RIBBON_H;
+                        rect = rect.translate(vec2(10. * (1. - reveal), -RIBBON_H * (1. - rib_t) * 0.45));
+                        let mut tools = ui.new_child(UiBuilder::new().max_rect(rect));
+                        tools.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
+                        if rib_t < 0.92 {
+                            tools.disable();
+                        }
+                        self.ribbon_bar(&mut tools, inp, editor.as_deref_mut(), actions);
+                    });
+                let b = r.response.rect;
+                top_bottom = b.bottom();
+                ui.painter().line_segment([b.left_bottom(), b.right_bottom()], Stroke::new(1.0, *CHROME_EDGE));
+            }
+
+            // ── Zone 3: Contextual Property Sub-Ribbon (34 pt) ──────────────
+            let show_props = editor.as_deref().is_some_and(crate::editui::has_props_bar);
+            let props_t = motion::panel_t(ui, Id::unique("pdfrust-props-open"), show_props);
+            let props_h = (SUB_RIBBON_H * props_t).round();
+            if props_h >= 1.0 {
+                if let Some(ed) = editor.as_deref() {
+                    let r = egui::Panel::top("props-sub-ribbon")
+                        .exact_size(props_h)
+                        .resizable(false)
+                        .show_separator_line(false)
+                        .frame(Frame::new().fill(*CHROME_BG).inner_margin(Margin::symmetric(12, 0)))
+                        .show(ui, |ui| {
+                            if props_t < 0.99 {
+                                ui.multiply_opacity(props_t);
+                            }
+                            egui::ScrollArea::horizontal()
+                                .id_salt("props-sub-ribbon-scroll")
+                                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
+                                .show(ui, |ui| {
+                                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                        crate::editui::props_sub_ribbon(ui, ed, search_hits, actions);
+                                    });
+                                });
+                        });
+                    let b = r.response.rect;
+                    top_bottom = b.bottom();
+                    ui.painter().line_segment([b.left_bottom(), b.right_bottom()], Stroke::new(1.0, *CHROME_EDGE));
+                }
+            }
+        }
+        out.toolbar_bottom = top_bottom;
+        // In a narrow window the page controls span both panes. This keeps
+        // all essential controls reachable with a 200% interface scale.
+        let wide_dock = ui.available_width() < SIDEBAR_W + 265.;
+        if wide_dock && has_doc && self.toolbar && !bare {
+            self.page_controls(ui, inp, vp, actions);
+        }
+        // The current document's auxiliary panels.
         if has_doc && !bare {
-            let no_outline = matches!(&inp.nav.outline, crate::nav::OutlineState::Ready { rows, .. } if rows.is_empty());
             let results = self.search_open && inp.search.active;
             if !results && self.side_tab == crate::nav::SideTab::Results {
                 self.side_tab = crate::nav::SideTab::Pages;
@@ -657,18 +682,7 @@ impl Ui {
             }
             crate::sig_panel::set_tab_shown(signatures);
 
-            if self.toolbar {
-                let r = egui::Panel::left("nav-rail")
-                    .exact_size(RAIL_W)
-                    .resizable(false)
-                    .show_separator_line(false)
-                    .frame(Frame::new().fill(*CHROME_BG).inner_margin(Margin::symmetric(4, 8)))
-                    .show(ui, |ui| self.nav_rail(ui, no_outline, results, extra, layers, signatures));
-                let b = r.response.rect;
-                ui.painter().line_segment([b.right_top(), b.right_bottom()], Stroke::new(1.0, *CHROME_EDGE));
-            }
-
-            let (_, side_t) = motion::panel_t(ui, Id::unique("pdfrust-sidebar-w"), self.sidebar);
+            let side_t = motion::panel_t(ui, Id::unique("pdfrust-sidebar-w"), self.sidebar);
             let side_w = (SIDEBAR_W * side_t).round();
             if side_w >= 2.0 {
                 let r = egui::Panel::left("thumbnails")
@@ -681,14 +695,22 @@ impl Ui {
                             ui.multiply_opacity(side_t);
                         }
                         // Lay out at full SIDEBAR_W clipped to the sliding panel so text never wraps mid-slide.
-                        let full = Rect::from_min_size(ui.min_rect().min, Vec2::new(SIDEBAR_W, ui.available_height()));
-                        ui.scope_builder(UiBuilder::new().max_rect(full), |ui| {
-                            self.side_panel(ui, inp, vp, actions);
-                        });
+                        let full =
+                            Rect::from_min_size(ui.min_rect().min - vec2(SIDEBAR_W - side_w, 0.), Vec2::new(SIDEBAR_W, ui.available_height()));
+                        ui.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
+                        let mut panel = ui.new_child(UiBuilder::new().max_rect(full));
+                        if side_t < 0.94 {
+                            panel.disable();
+                        }
+                        self.side_panel(&mut panel, inp, vp, actions);
                     });
                 let b = r.response.rect;
                 ui.painter().line_segment([b.right_top(), b.right_bottom()], Stroke::new(1.0, *CHROME_EDGE));
             }
+        }
+
+        if !wide_dock && has_doc && self.toolbar && !bare {
+            self.page_controls(ui, inp, vp, actions);
         }
 
         // ── Zone 7: Right Scrollbar ─────────────────────────────────────────
@@ -709,30 +731,42 @@ impl Ui {
         out.viewport_rect = rect;
         let centre = rect.center();
         match inp.status {
-            DocStatus::Empty => self.welcome(ui, rect, inp, actions),
+            DocStatus::Empty => {
+                match welcome::show(ui, rect, inp.recent, actions) {
+                    Some(welcome::Local::Settings) => self.settings.toggle(),
+                    Some(welcome::Local::Shortcuts) => self.open_shortcuts(),
+                    None => {}
+                }
+                self.home_options(ui, rect, inp, actions);
+            }
             DocStatus::Loading { name } => {
-                ui.painter_at(rect).text(
-                    centre,
-                    Align2::CENTER_CENTER,
-                    T::Opening.fill(&[name]),
-                    FontId::proportional(14.0),
-                    *TEXT_DIM,
-                );
+                let p = ui.painter_at(rect);
+                if motion::enabled() {
+                    let t = inp.now as f32 * 5.;
+                    let pts = (0..28).map(|i| centre - vec2(0., 38.) + Vec2::angled(t + i as f32 * 0.16) * 13.).collect();
+                    p.line(pts, Stroke::new(2.5, *ACCENT));
+                    ui.ctx().request_repaint();
+                }
+                p.text(centre, Align2::CENTER_CENTER, T::Opening.fill(&[name]), FontId::proportional(14.0), *TEXT_DIM);
             }
             DocStatus::Error { name, message } => error_card(ui, rect, name, message),
             DocStatus::Ready { .. } => {}
         }
 
-        if inp.hovering_file {
-            let painter = ui.painter_at(rect);
+        let drop_t = motion::panel_t(ui, Id::unique("file-drop-target"), inp.hovering_file);
+        if drop_t > 0.001 {
+            let mut painter = ui.painter_at(rect);
+            painter.multiply_opacity(drop_t);
             painter.rect(
-                rect.shrink(10.0),
-                CornerRadius::same(12),
+                rect.shrink(10.0 + 10. * (1. - drop_t)),
+                CornerRadius::same(16),
                 *DROP_FILL,
                 Stroke::new(2.0, *ACCENT),
                 StrokeKind::Inside,
             );
-            painter.text(centre, Align2::CENTER_CENTER, T::DropToOpen.get(), crate::theme::semibold(18.0), *TEXT_STRONG);
+            let prompt = Rect::from_center_size(centre, vec2(235., 58.));
+            painter.rect_filled(prompt, 16, *CHROME_BG);
+            painter.text(centre, Align2::CENTER_CENTER, T::DropToOpen.get(), crate::theme::semibold(18.0), *ACCENT);
         }
 
         // ── Zone 9: Overlays & Dialogs ──────────────────────────────────────
@@ -763,392 +797,44 @@ impl Ui {
         out
     }
 
-    // -------------------------------------------------------------- header bar
+    fn page_controls(&mut self, ui: &mut egui::Ui, inp: &UiInput, vp: &mut Viewport, actions: &mut Vec<UiAction>) {
+        egui::Panel::bottom("page-controls")
+            .exact_size(STATUSBAR_H)
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(Frame::new().fill(*SCROLLBAR_BG))
+            .show(ui, |ui| self.dock(ui, inp, vp, actions));
+    }
 
-    fn header_bar(&mut self, ui: &mut egui::Ui, inp: &UiInput, has_doc: bool, actions: &mut Vec<UiAction>) {
+    fn ribbon_bar(&mut self, ui: &mut egui::Ui, inp: &UiInput, editor: Option<&mut crate::edit::Editor>, actions: &mut Vec<UiAction>) {
         let rect = ui.max_rect();
-        ui.spacing_mut().item_spacing.x = 3.0;
-
-        // Left cluster: brand + File menu + quick access utilities (fixed slots -> zero jump).
-        let left = ui
-            .scope_builder(UiBuilder::new().max_rect(rect).layout(Layout::left_to_right(Align::Center)), |ui| {
-                ui.spacing_mut().item_spacing.x = 3.0;
-                if let Some(tex) = motion::brand_logo(ui.ctx(), false) {
-                    let (lr, _) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
-                    ui.painter().image(tex.id(), lr, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
-                    ui.add_space(4.0);
-                }
-                if !has_doc {
-                    ui.add(egui::Label::new(RichText::new("Velor").font(crate::theme::semibold(14.5)).color(TEXT_STRONG)).selectable(false));
-                    ui.add_space(4.0);
-                    let ver = format!("v{}", env!("CARGO_PKG_VERSION"));
-                    let g = ui.painter().layout_no_wrap(ver, FontId::proportional(10.5), *TEXT_DIM);
-                    let (vr, _) = ui.allocate_exact_size(Vec2::new(g.size().x + 12.0, 19.0), Sense::hover());
-                    ui.painter().rect(vr, CornerRadius::same(9), *SURFACE_BG, Stroke::new(1.0, *CHROME_EDGE), StrokeKind::Inside);
-                    ui.painter().galley(Pos2::new(vr.left() + 6.0, vr.center().y - g.size().y * 0.5), g, *TEXT_DIM);
-                    return;
-                }
-
-                // File dropdown button (clean text + chevron right beside the Ember brand logo).
-                let file_btn = {
-                    let g = ui.painter().layout_no_wrap(T::MenuFile.get().to_owned(), crate::theme::semibold(13.0), Color32::PLACEHOLDER);
-                    let w = 10.0 + g.size().x + 16.0 + 6.0;
-                    let (fr, resp) = ui.allocate_exact_size(Vec2::new(w, 28.0), Sense::click());
-                    let hov = motion::hover_t(ui, resp.id.with("fh"), resp.hovered() || resp.has_focus());
-                    if ui.is_rect_visible(fr) {
-                        let p = ui.painter();
-                        let fill = if resp.is_pointer_button_down_on() { *PRESSED } else { HOVER.gamma_multiply(hov) };
-                        if fill.a() > 0 {
-                            p.rect_filled(fr, CornerRadius::same(RADIUS), fill);
+        let tools = Rect::from_min_max(rect.min, rect.max - Vec2::new(40.0, 0.0));
+        ui.scope_builder(UiBuilder::new().max_rect(tools), |ui| {
+            ui.set_clip_rect(tools.intersect(ui.clip_rect()));
+            egui::ScrollArea::horizontal()
+                .id_salt(("ribbon-scroll", self.ribbon_tab as u8))
+                .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
+                .show(ui, |ui| {
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        match self.ribbon_tab {
+                            RibbonTab::Read => {}
+                            RibbonTab::Annotate => self.ribbon_annotate(ui, inp, editor, actions),
+                            RibbonTab::Edit => self.ribbon_edit(ui, inp, actions),
+                            RibbonTab::Page => self.ribbon_page(ui, actions),
+                            RibbonTab::Tools => self.ribbon_tools(ui, inp, actions),
                         }
-                        let fg = motion::mix(*TEXT, *TEXT_STRONG, hov);
-                        p.galley(Pos2::new(fr.left() + 10.0, fr.center().y - g.size().y * 0.5), g, fg);
-                        let cx = fr.right() - 10.0;
-                        let cy = fr.center().y + 0.5;
-                        p.line(
-                            vec![Pos2::new(cx - 2.6, cy - 1.3), Pos2::new(cx, cy + 1.5), Pos2::new(cx + 2.6, cy - 1.3)],
-                            Stroke::new(1.25, motion::mix(*TEXT_DIM, fg, hov)),
-                        );
-                    }
-                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, T::MenuFile.get()));
-                    resp
-                };
-                let file_popup_id = Id::unique("velor-file-menu-popup");
-                show_menu(Popup::menu(&file_btn).id(file_popup_id).align(egui::RectAlign::BOTTOM_START), |ui| {
-                    self.file_menu(ui, inp, has_doc, actions);
+                    });
                 });
-                if take_keep_menu_open(ui.ctx()) {
-                    Popup::open_id(ui.ctx(), file_popup_id);
-                }
-
-                motion::v_divider(ui, 18.0, 4.0);
-
-                // Quick-access icons: ALWAYS in fixed slots (never disappear -> ZERO jump!).
-                if motion::icon_btn(ui, Icon::Open, Vec2::new(30.0, 28.0), false, T::TipOpen.get()).clicked() {
-                    actions.push(UiAction::OpenDialog);
-                }
-                crate::editui::save_button(ui, inp.edit, has_doc, actions, |ui, tip| {
-                    motion::icon_btn_badge(ui, Icon::Save, Vec2::new(30.0, 28.0), false, inp.edit.dirty, tip)
-                });
-                ui.add_enabled_ui(inp.edit.can_undo, |ui| {
-                    if motion::icon_btn(ui, Icon::Undo, Vec2::new(30.0, 28.0), false, crate::edit::text::T::TipUndo.get()).clicked() {
-                        actions.push(UiAction::Edit(crate::edit::EditAction::Undo));
-                    }
-                });
-                ui.add_enabled_ui(inp.edit.can_redo, |ui| {
-                    if motion::icon_btn(ui, Icon::Redo, Vec2::new(30.0, 28.0), false, crate::edit::text::T::TipRedo.get()).clicked() {
-                        actions.push(UiAction::Edit(crate::edit::EditAction::Redo));
-                    }
-                });
-                if motion::icon_btn(ui, Icon::Print, Vec2::new(30.0, 28.0), false, T::TipPrint.get()).clicked() {
-                    actions.push(UiAction::Print);
-                }
-            })
-            .response
-            .rect;
-
-        // Right cluster: collapse ribbon, main menu, settings, theme toggle, find, command palette.
-        let right = ui
-            .scope_builder(UiBuilder::new().max_rect(rect).layout(Layout::right_to_left(Align::Center)), |ui| {
-                ui.spacing_mut().item_spacing.x = 3.0;
-                if has_doc {
-                    let (ic, tip) = if self.ribbon_open {
-                        (Icon::ChevronUp, T::TipCollapseRibbon.get())
-                    } else {
-                        (Icon::ChevronDown, T::TipExpandRibbon.get())
-                    };
-                    if motion::icon_btn(ui, ic, Vec2::new(28.0, 28.0), false, tip).clicked() {
-                        self.ribbon_open = !self.ribbon_open;
-                    }
-                }
-
-                // Overflow / full application menu (`--menu main`, `--menu main-view`, F10, Alt).
-                let menu_r = motion::icon_btn(ui, Icon::More, Vec2::new(30.0, 28.0), false, T::TipMenu.get());
-                let menu_popup_id = Id::unique("velor-main-menu-popup");
-                if !matches!(inp.status, DocStatus::Loading { .. }) {
-                    if let Some(which @ ("main" | "main-view")) = self.open_menu {
-                        self.open_menu = None;
-                        Popup::open_id(ui.ctx(), menu_popup_id);
-                        if which == "main-view" {
-                            request_menu_section(ui.ctx(), T::MenuView.get());
-                        }
-                    }
-                }
-                show_menu(Popup::menu(&menu_r).id(menu_popup_id).align(egui::RectAlign::BOTTOM_END), |ui| {
-                    let max_h = (ui.ctx().content_rect().height() - 64.0).max(160.0);
-                    egui::ScrollArea::vertical()
-                        .id_salt("main-menu")
-                        .max_height(max_h)
-                        .min_scrolled_height(max_h)
-                        .show(ui, |ui| self.main_menu(ui, inp, has_doc, actions));
-                });
-                if take_keep_menu_open(ui.ctx()) {
-                    Popup::open_id(ui.ctx(), menu_popup_id);
-                }
-
-                if motion::icon_btn(ui, Icon::Settings, Vec2::new(30.0, 28.0), self.settings.open, T::MenuSettings.get()).clicked() {
-                    self.dialog = None;
-                    self.settings.toggle();
-                }
-
-                // 1-click Light / Dark quick toggle.
-                let is_light = crate::theme::is_light();
-                let (theme_icon, theme_tip) = if is_light {
-                    (Icon::Moon, T::TipSwitchDark.get())
-                } else {
-                    (Icon::Sun, T::TipSwitchLight.get())
-                };
-                if motion::icon_btn(ui, theme_icon, Vec2::new(30.0, 28.0), false, theme_tip).clicked() {
-                    let next = if is_light { crate::theme::ThemeMode::Dark } else { crate::theme::ThemeMode::Light };
-                    actions.push(UiAction::Settings(crate::settings::Change::Theme(next)));
-                }
-
-                if has_doc {
-                    if motion::icon_btn(ui, Icon::Search, Vec2::new(30.0, 28.0), self.search_open, T::TipFind.get()).clicked() {
-                        if self.search_open {
-                            self.close_search();
-                            actions.push(UiAction::SearchClosed);
-                        } else {
-                            self.open_search();
-                            actions.push(UiAction::Search(self.search_text.clone()));
-                        }
-                    }
-                }
-
-                // Command palette chip (full pill on roomy windows, compact icon when narrow).
-                let show_pill = !has_doc || rect.width() >= 1140.0;
-                if show_pill {
-                    if motion::header_pill(ui, Icon::Command, T::PaletteChip.get(), "Ctrl+K", T::TipPalette.get()).clicked() {
-                        actions.push(UiAction::OpenPalette);
-                    }
-                } else if motion::icon_btn(ui, Icon::Command, Vec2::new(30.0, 28.0), false, T::TipPalette.get()).clicked() {
-                    actions.push(UiAction::OpenPalette);
-                }
-            })
-            .response
-            .rect;
-
-        if !has_doc {
-            return;
-        }
-
-        // Center cluster: Mode Tabs (`Home | Annotate | Edit | Page | Tools`).
-        // Pre-measure every tab in THIS frame so centering is exact on frame 0 (ZERO jump!).
-        let pad_x = 14.0_f32;
-        let gap = 4.0_f32;
-        let tab_widths: [f32; 5] = RibbonTab::ALL.map(|tab| {
-            let g = ui.painter().layout_no_wrap(tab.label().to_owned(), crate::theme::semibold(13.0), Color32::PLACEHOLDER);
-            g.size().x + pad_x * 2.0
         });
-        let total_w: f32 = tab_widths.iter().sum::<f32>() + gap * 4.0;
-        let lo = left.right() + 12.0;
-        let hi = (right.left() - 12.0 - total_w).max(lo);
-        let start_x = (rect.center().x - total_w * 0.5).clamp(lo, hi);
-        let avail_center_w = (right.left() - 8.0 - start_x).max(0.0);
-        if avail_center_w < 80.0 {
-            return;
-        }
-
-        let slot = Rect::from_min_size(Pos2::new(start_x, rect.top()), Vec2::new(total_w.min(avail_center_w), rect.height()));
-        let mut active_bounds = (start_x, tab_widths[0]);
-        ui.scope_builder(UiBuilder::new().max_rect(slot).layout(Layout::left_to_right(Align::Center)), |ui| {
-            ui.set_clip_rect(slot.intersect(ui.clip_rect()));
-            ui.spacing_mut().item_spacing.x = gap;
-            for (tab, w) in RibbonTab::ALL.into_iter().zip(tab_widths) {
-                let selected = self.ribbon_tab == tab;
-                let (tr, resp) = ui.allocate_exact_size(Vec2::new(w, 30.0), Sense::click());
-                if selected {
-                    active_bounds = (tr.left(), tr.width());
-                }
-                let hot = resp.hovered() || resp.has_focus();
-                let hover = motion::hover_t(ui, resp.id.with("mth"), hot);
-                let sel_t = motion::toggle_t(ui, resp.id.with("mts"), selected);
-                if ui.is_rect_visible(tr) {
-                    let p = ui.painter();
-                    let hc = crate::theme::is_high_contrast();
-                    let bg = if resp.is_pointer_button_down_on() {
-                        *PRESSED
-                    } else if sel_t > 0.01 {
-                        motion::mix(HOVER.gamma_multiply(hover), *ACCENT_SOFT, sel_t * 0.85)
-                    } else {
-                        HOVER.gamma_multiply(hover)
-                    };
-                    let stroke = if hc && selected {
-                        Stroke::new(1.0, *ACCENT)
-                    } else if hc && hot {
-                        Stroke::new(1.0, *HOVER_EDGE)
-                    } else {
-                        Stroke::NONE
-                    };
-                    if bg.a() > 0 || stroke != Stroke::NONE {
-                        p.rect(tr, CornerRadius::same(RADIUS), bg, stroke, StrokeKind::Inside);
-                    }
-                    let fg = motion::mix(motion::mix(*TEXT_DIM, *TEXT_STRONG, hover), *ACCENT, sel_t);
-                    let font = if selected { crate::theme::semibold(13.0) } else { FontId::proportional(13.0) };
-                    p.text(tr.center(), Align2::CENTER_CENTER, tab.label(), font, fg);
-                }
-                resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, selected, tab.label()));
-                if resp.clicked() {
-                    if self.ribbon_tab == tab && self.ribbon_open {
-                        // Clicking the active tab again collapses/expands? Keep open for predictability,
-                        // unless it's Annotate which ensures the strip is on.
-                    } else {
-                        self.ribbon_tab = tab;
-                        self.ribbon_open = true;
-                        if tab == RibbonTab::Annotate && !inp.edit.strip && inp.edit.available && inp.edit.annotate_denied.is_none() {
-                            actions.push(UiAction::Edit(crate::edit::EditAction::ToggleStrip));
-                        }
-                    }
-                }
-            }
-        });
-
-        // Smooth sliding bottom accent indicator under the active mode tab!
-        let ind_x = motion::anim_f32(ui, Id::unique("mode-tab-ind-x"), active_bounds.0 + 10.0, motion::SLIDE_S);
-        let ind_w = motion::anim_f32(ui, Id::unique("mode-tab-ind-w"), (active_bounds.1 - 20.0).max(12.0), motion::SLIDE_S);
-        let ind = Rect::from_min_max(
-            Pos2::new(ind_x, rect.bottom() - 2.5),
-            Pos2::new(ind_x + ind_w, rect.bottom()),
-        );
-        ui.painter().with_clip_rect(slot.intersect(ui.clip_rect())).rect_filled(ind, CornerRadius::same(1), *ACCENT);
-    }
-
-    // -------------------------------------------------------------- ribbon bar
-
-    fn ribbon_bar(
-        &mut self,
-        ui: &mut egui::Ui,
-        inp: &UiInput,
-        vp: &mut Viewport,
-        editor: Option<&mut crate::edit::Editor>,
-        actions: &mut Vec<UiAction>,
-    ) {
-        egui::ScrollArea::horizontal()
-            .id_salt(("ribbon-scroll", self.ribbon_tab as u8))
-            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-            .show(ui, |ui| {
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    ui.spacing_mut().item_spacing.x = 3.0;
-                    match self.ribbon_tab {
-                        RibbonTab::Home => self.ribbon_home(ui, inp, vp, actions),
-                        RibbonTab::Annotate => self.ribbon_annotate(ui, inp, editor, actions),
-                        RibbonTab::Edit => self.ribbon_edit(ui, inp, actions),
-                        RibbonTab::Page => self.ribbon_page(ui, actions),
-                        RibbonTab::Tools => self.ribbon_tools(ui, inp, actions),
-                    }
-                });
-            });
-    }
-
-    fn ribbon_home(&mut self, ui: &mut egui::Ui, inp: &UiInput, vp: &mut Viewport, actions: &mut Vec<UiAction>) {
-        // Select / Hand tool segmented pill.
-        let sel_btn = motion::ribbon_btn(ui, Icon::SelectCursor, T::RibbonSelect.get(), !inp.hand, false, T::MenuSelectTool.get());
-        if sel_btn.clicked() && inp.hand {
-            actions.push(UiAction::SetHand(false));
-        }
-        let hand_btn = motion::ribbon_btn(ui, Icon::Hand, T::RibbonHand.get(), inp.hand, false, T::MenuHandTool.get());
-        if hand_btn.clicked() && !inp.hand {
-            actions.push(UiAction::SetHand(true));
-        }
-
-        motion::v_divider(ui, 20.0, 5.0);
-
-        // Fit controls.
-        if motion::ribbon_btn(ui, Icon::FitWidth, T::RibbonFitWidth.get(), vp.fit() == Some(Fit::Width), false, T::TipFitWidth.get()).clicked() {
-            vp.fit_width(inp.now);
-        }
-        if motion::ribbon_btn(ui, Icon::FitPage, T::RibbonFitPage.get(), vp.fit() == Some(Fit::Page), false, T::TipFitPage.get()).clicked() {
-            vp.fit_page(inp.now);
-        }
-        if motion::ribbon_btn(ui, Icon::FitVisible, T::RibbonFitVisible.get(), vp.fits_visible(), false, T::FitVisible.get()).clicked() {
-            actions.push(UiAction::FitVisible);
-        }
-
-        motion::v_divider(ui, 20.0, 5.0);
-
-        // Rotate controls.
-        if motion::ribbon_btn(ui, Icon::RotateCcw, T::RibbonRotateL.get(), false, false, T::MenuRotateCcw.get()).clicked() {
-            actions.push(UiAction::Rotate(false));
-        }
-        if motion::ribbon_btn(ui, Icon::Rotate, T::RibbonRotateR.get(), false, false, T::TipRotate.get()).clicked() {
-            actions.push(UiAction::Rotate(true));
-        }
-
-        motion::v_divider(ui, 20.0, 5.0);
-
-        // Reading mode dropdown (Day / Night / Sepia / Custom + Reflow).
-        let reading = crate::settings::get().reading;
-        let read_active = reading.paper != crate::readmode::Paper::Day;
-        let read_r = motion::ribbon_btn(ui, Icon::BookOpen, T::RibbonReadMode.get(), read_active, true, crate::readmode::T::Menu.get());
-        show_menu(Popup::menu(&read_r), |ui| {
-            crate::readmode::menu_body(ui, reading, actions);
-            ui.separator();
-            crate::app::reflow_ui::menu_item(ui, true);
-        });
-
-        // Export dropdown (Word / Markdown / HTML / Text / CSV / Images / SVG / Bookmarks).
-        let exp_r = motion::ribbon_btn(ui, Icon::Export, T::RibbonExport.get(), false, true, crate::create_export::text::T::MenuExport.get());
-        show_menu(Popup::menu(&exp_r), |ui| {
-            use crate::create_export::{text::T as ET, Export};
-            use crate::pagetools::Tool;
-            ui.set_min_width(250.0);
-            let groups: [&[(Export, ET)]; 3] = [
-                &[
-                    (Export::Docx, ET::ExportDocx),
-                    (Export::Text, ET::ExportText),
-                    (Export::Markdown, ET::ExportMarkdown),
-                    (Export::Html, ET::ExportHtml),
-                    (Export::Csv, ET::ExportCsv),
-                ],
-                &[(Export::Pages, ET::ExportPages), (Export::Svg, ET::ExportSvg), (Export::Images, ET::ExportImages)],
-                &[(Export::Outline, ET::ExportOutline)],
-            ];
-            for (g, items) in groups.iter().enumerate() {
-                if g > 0 {
-                    ui.separator();
-                }
-                for &(k, l) in *items {
-                    if menu_item(ui, l.get(), "", false) {
-                        actions.push(UiAction::PageTool(Tool::Export(k)));
-                    }
-                }
-            }
-        });
-
-        motion::v_divider(ui, 20.0, 5.0);
-
-        // Present + View tools dropdown.
-        if motion::ribbon_btn(ui, Icon::Eye, T::RibbonPresent.get(), false, false, crate::present::T::MenuPresent.get()).clicked() {
-            actions.push(UiAction::Workflow(crate::workflow::Action::Present));
-        }
-        let more_r = motion::ribbon_btn(ui, Icon::Loupe, T::RibbonViewTools.get(), false, true, T::MenuView.get());
-        show_menu(Popup::menu(&more_r), |ui| {
-            ui.set_min_width(240.0);
-            crate::workflow::view_menu_items(ui, true, 0, actions);
-            ui.separator();
-            if menu_item(ui, crate::a11y::T::ReadAloud.get(), "Ctrl+Shift+B", false) {
-                actions.push(UiAction::ReadAloud(true));
-            }
-            if menu_item(ui, crate::a11y::T::StopReading.get(), "Ctrl+Shift+E", false) {
-                actions.push(UiAction::ReadAloud(false));
-            }
-            ui.separator();
-            if menu_item(ui, T::MenuFullScreen.get(), "F11", false) {
-                actions.push(UiAction::ToggleFullscreen);
-            }
-            if menu_item(ui, T::MenuHud.get(), "F12", inp.hud_on) {
-                actions.push(UiAction::ToggleHud);
+        ui.scope_builder(UiBuilder::new().max_rect(rect).layout(Layout::right_to_left(Align::Center)), |ui| {
+            if motion::icon_btn(ui, Icon::ChevronUp, Vec2::splat(30.0), false, T::TipCollapseRibbon.get()).clicked() {
+                self.ribbon_open = false;
             }
         });
     }
 
-    fn ribbon_annotate(
-        &mut self,
-        ui: &mut egui::Ui,
-        inp: &UiInput,
-        editor: Option<&mut crate::edit::Editor>,
-        actions: &mut Vec<UiAction>,
-    ) {
+    fn ribbon_annotate(&mut self, ui: &mut egui::Ui, inp: &UiInput, editor: Option<&mut crate::edit::Editor>, actions: &mut Vec<UiAction>) {
         if let Some(why) = inp.edit.annotate_denied {
             ui.add(egui::Label::new(RichText::new(why).size(12.5).color(TEXT_DIM)).selectable(false));
             return;
@@ -1166,19 +852,8 @@ impl Ui {
         // Edit page content (text & images).
         let cst = crate::content_tool::menu_state();
         ui.add_enabled_ui(!cst.denied, |ui| {
-            let r = motion::ribbon_btn(
-                ui,
-                Icon::EditText,
-                T::RibbonEditContent.get(),
-                cst.open,
-                false,
-                crate::content_tool_ui::T::Menu.get(),
-            );
-            let r = if cst.denied {
-                r.on_disabled_hover_text(crate::content_tool_ui::T::MenuDenied.get())
-            } else {
-                r
-            };
+            let r = motion::ribbon_btn(ui, Icon::EditText, T::RibbonEditContent.get(), cst.open, false, crate::content_tool_ui::T::Menu.get());
+            let r = if cst.denied { r.on_disabled_hover_text(crate::content_tool_ui::T::MenuDenied.get()) } else { r };
             if r.clicked() {
                 crate::content_tool::request_open();
             }
@@ -1188,15 +863,8 @@ impl Ui {
 
         // Form designer & Form data dropdown.
         ui.add_enabled_ui(inp.edit.available, |ui| {
-            if motion::ribbon_btn(
-                ui,
-                Icon::Form,
-                T::RibbonFormDesign.get(),
-                inp.edit.form_design,
-                false,
-                crate::forms::T::MenuDesign.get(),
-            )
-            .clicked()
+            if motion::ribbon_btn(ui, Icon::Form, T::RibbonFormDesign.get(), inp.edit.form_design, false, crate::forms::T::MenuDesign.get())
+                .clicked()
             {
                 actions.push(UiAction::Edit(crate::edit::EditAction::Form(crate::forms::FormCmd::ToggleDesign)));
             }
@@ -1212,7 +880,8 @@ impl Ui {
         motion::v_divider(ui, 20.0, 5.0);
 
         // Bookmarks & Named destinations.
-        if motion::ribbon_btn(ui, Icon::Bookmark, T::RibbonBookmarks.get(), false, false, crate::bookmark_editor::text::T::Menu.get()).clicked() {
+        if motion::ribbon_btn(ui, Icon::Bookmark, T::RibbonBookmarks.get(), false, false, crate::bookmark_editor::text::T::Menu.get()).clicked()
+        {
             actions.push(UiAction::PageTool(crate::pagetools::Tool::Bookmarks));
         }
         if motion::ribbon_btn(ui, Icon::Link, T::RibbonDestinations.get(), false, false, crate::docextras::T::MenuDestinations.get()).clicked() {
@@ -1224,7 +893,9 @@ impl Ui {
         use crate::page_boxes::Kind;
         use crate::pagetools::{text::T as PT, Tool};
 
-        if motion::ribbon_btn(ui, Icon::Organize, T::RibbonOrganize.get(), false, false, crate::organizer_view::text::T::MenuDots.get()).clicked() {
+        if motion::ribbon_btn(ui, Icon::Organize, T::RibbonOrganize.get(), false, false, crate::organizer_view::text::T::MenuDots.get())
+            .clicked()
+        {
             actions.push(UiAction::PageTool(Tool::Organize));
         }
         motion::v_divider(ui, 20.0, 5.0);
@@ -1277,7 +948,9 @@ impl Ui {
             }
         });
 
-        if motion::ribbon_btn(ui, Icon::Watermark, T::RibbonStampWatermark.get(), false, false, crate::stamp_dialog::text::T::Menu.get()).clicked() {
+        if motion::ribbon_btn(ui, Icon::Watermark, T::RibbonStampWatermark.get(), false, false, crate::stamp_dialog::text::T::Menu.get())
+            .clicked()
+        {
             actions.push(UiAction::PageTool(Tool::Stamp));
         }
     }
@@ -1398,265 +1071,6 @@ impl Ui {
     }
 
     // -------------------------------------------------------------- status bar
-
-    fn status_bar(&mut self, ui: &mut egui::Ui, inp: &UiInput, vp: &mut Viewport, actions: &mut Vec<UiAction>) {
-        let rect = ui.max_rect();
-        let center_w = if inp.extras.labels().is_some() { 246.0_f32 } else { 226.0_f32 };
-
-        // 1. Right zone: Layout icons + Zoom slider + Zoom % presets + Fit buttons (deterministic widths).
-        let right = ui
-            .scope_builder(UiBuilder::new().max_rect(rect).layout(Layout::right_to_left(Align::Center)), |ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                // Visual left-to-right: [Single Two Cover Paged] | [−] [slider] [+] [100% ▾] | [FitW FitP]
-                if motion::icon_btn(ui, Icon::FitPage, Vec2::new(26.0, 24.0), vp.fit() == Some(Fit::Page), T::TipFitPage.get()).clicked() {
-                    vp.fit_page(inp.now);
-                }
-                if motion::icon_btn(ui, Icon::FitWidth, Vec2::new(26.0, 24.0), vp.fit() == Some(Fit::Width), T::TipFitWidth.get()).clicked() {
-                    vp.fit_width(inp.now);
-                }
-
-                motion::v_divider(ui, 16.0, 4.0);
-
-                // Fixed-width zoom percentage dropdown pill (66 pt -> NEVER shifts!).
-                let zoom = vp.zoom_relative();
-                if self.zoom_text_for != Some(zoom.to_bits()) {
-                    self.zoom_text.clear();
-                    crate::l10n::write_percent(&mut self.zoom_text, zoom * 100.0);
-                    self.zoom_text_for = Some(zoom.to_bits());
-                }
-                let (zr, zresp) = ui.allocate_exact_size(Vec2::new(66.0, 24.0), Sense::click());
-                let zh = motion::hover_t(ui, zresp.id.with("zh"), zresp.hovered() || zresp.has_focus());
-                if ui.is_rect_visible(zr) {
-                    let p = ui.painter();
-                    let bg = if zresp.is_pointer_button_down_on() {
-                        *PRESSED
-                    } else if zh > 0.01 {
-                        HOVER.gamma_multiply(zh)
-                    } else {
-                        Color32::TRANSPARENT
-                    };
-                    if bg.a() > 0 {
-                        p.rect_filled(zr, CornerRadius::same(RADIUS_SM), bg);
-                    }
-                    let fg = motion::mix(*TEXT, *TEXT_STRONG, zh);
-                    p.text(Pos2::new(zr.center().x - 5.0, zr.center().y), Align2::CENTER_CENTER, self.zoom_text.as_str(), FontId::proportional(12.0), fg);
-                    icons::paint(p, Rect::from_center_size(Pos2::new(zr.right() - 9.0, zr.center().y), Vec2::splat(10.0)), Icon::Caret, *TEXT_DIM);
-                }
-                zresp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, T::TipZoomLevels.get()));
-                let zresp = zresp.on_hover_text(T::TipZoomLevels.get());
-                let zoom_popup_id = Id::unique("velor-zoom-menu-popup");
-                if self.open_menu == Some("zoom") {
-                    self.open_menu = None;
-                    Popup::open_id(ui.ctx(), zoom_popup_id);
-                }
-                show_menu(Popup::menu(&zresp).id(zoom_popup_id).align(egui::RectAlign::TOP_END), |ui| {
-                    ui.set_min_width(196.0);
-                    if menu_item(ui, T::FitWidth.get(), "Ctrl+2", vp.fit() == Some(Fit::Width)) {
-                        vp.fit_width(inp.now);
-                    }
-                    if menu_item(ui, T::FitPage.get(), "Ctrl+0", vp.fit() == Some(Fit::Page)) {
-                        vp.fit_page(inp.now);
-                    }
-                    if menu_item(ui, T::FitVisible.get(), "Ctrl+3", vp.fits_visible()) {
-                        actions.push(UiAction::FitVisible);
-                    }
-                    if menu_item(ui, T::FitHeight.get(), "", vp.fits_height()) {
-                        vp.fit_height(inp.now);
-                    }
-                    if menu_item(ui, T::ActualSize.get(), "Ctrl+1", false) {
-                        vp.set_zoom_relative(1.0, true, inp.now);
-                    }
-                    crate::workflow::zoom_menu_item(ui, actions);
-                    ui.separator();
-                    for p in ZOOM_PRESETS {
-                        if menu_item(ui, &crate::l10n::percent(p as f64), "", false) {
-                            vp.set_zoom_relative(p as f64 / 100.0, true, inp.now);
-                        }
-                    }
-                });
-
-                if motion::icon_btn(ui, Icon::Plus, Vec2::new(24.0, 24.0), false, T::TipZoomIn.get()).clicked() {
-                    vp.zoom_by_centre(1.25, inp.now);
-                }
-                if let Some(new_z) = motion::zoom_slider(ui, zoom, 84.0, T::TipZoomSlider.get()) {
-                    vp.set_zoom_relative(new_z, false, inp.now);
-                }
-                if motion::icon_btn(ui, Icon::Minus, Vec2::new(24.0, 24.0), false, T::TipZoomOut.get()).clicked() {
-                    vp.zoom_by_centre(1.0 / 1.25, inp.now);
-                }
-
-                motion::v_divider(ui, 16.0, 4.0);
-
-                // Page layout quick icon toggles (in reverse visual order for right_to_left).
-                if motion::icon_btn(ui, Icon::Paged, Vec2::new(26.0, 24.0), vp.paged(), T::TipPaged.get()).clicked() {
-                    actions.push(UiAction::SetPaged(!vp.paged()));
-                }
-                if motion::icon_btn(ui, Icon::TwoCover, Vec2::new(26.0, 24.0), inp.page_mode == PageMode::TwoCover, T::TipTwoCover.get()).clicked() {
-                    actions.push(UiAction::SetPageMode(PageMode::TwoCover));
-                }
-                if motion::icon_btn(ui, Icon::TwoPages, Vec2::new(26.0, 24.0), inp.page_mode == PageMode::Two, T::TipTwoPages.get()).clicked() {
-                    actions.push(UiAction::SetPageMode(PageMode::Two));
-                }
-                if motion::icon_btn(ui, Icon::SinglePage, Vec2::new(26.0, 24.0), inp.page_mode == PageMode::Single, T::TipOnePage.get()).clicked() {
-                    actions.push(UiAction::SetPageMode(PageMode::Single));
-                }
-            })
-            .response
-            .rect;
-
-        // 2. Center zone: Page navigation (`|< < [page] / total > >|`), pixel-centered with fixed width.
-        let center_x = (rect.center().x - center_w * 0.5).min(right.left() - 10.0 - center_w).max(rect.left() + 140.0);
-        let center_slot = Rect::from_min_size(Pos2::new(center_x, rect.top()), Vec2::new(center_w, rect.height()));
-        ui.scope_builder(UiBuilder::new().max_rect(center_slot).layout(Layout::left_to_right(Align::Center)), |ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            let n = vp.page_count();
-            let cur = vp.current_page().map_or(0, |p| p + 1);
-            ui.add_enabled_ui(cur > 1, |ui| {
-                if motion::icon_btn(ui, Icon::FirstPage, Vec2::new(24.0, 24.0), false, T::TipFirstPage.get()).clicked() {
-                    vp.go_to_page(0);
-                }
-                if motion::icon_btn(ui, Icon::Left, Vec2::new(24.0, 24.0), false, T::TipPrevPage.get()).clicked() {
-                    vp.prev_page();
-                }
-            });
-            ui.add_space(4.0);
-
-            let id = Id::unique("page_field");
-            let shown = Some(cur);
-            if std::mem::take(&mut self.focus_page) {
-                ui.ctx().memory_mut(|m| m.request_focus(id));
-            }
-            if ui.ctx().memory(|m| m.has_focus(id)) {
-                self.page_text_for = None;
-            } else {
-                let want = shown.filter(|&c| c >= 1).map(|c| inp.extras.page_label(c - 1));
-                if self.page_text_for != Some(shown) || want.as_deref().unwrap_or("") != self.page_text {
-                    self.page_text.clear();
-                    if let Some(w) = want {
-                        self.page_text.push_str(&w);
-                    }
-                    self.page_text_for = Some(shown);
-                }
-            }
-            let field_w = if inp.extras.labels().is_some() { 54.0 } else { 44.0 };
-            let r = ui
-                .add(TextEdit::singleline(&mut self.page_text).id(id).desired_width(field_w).margin(Margin::symmetric(4, 3)).align(Align2::CENTER_CENTER))
-                .on_hover_text(T::TipPage.get());
-            crate::a11y::label(&r, egui::accesskit::Role::TextInput, T::TipPage.get());
-            select_all_on_focus(ui, &r, id, &self.page_text);
-            if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                let typed = self.page_text.trim();
-                let page = inp
-                    .extras
-                    .find_page(typed, n)
-                    .or_else(|| typed.parse::<usize>().ok().filter(|&p| p >= 1).map(|p| p.min(n.max(1)) - 1));
-                if let Some(p) = page {
-                    vp.go_to_page(p);
-                }
-                self.page_text_for = None;
-            }
-            let count = Some(n);
-            let labelled = cur >= 1 && inp.extras.labels().is_some_and(|l| l.differs_from_number(cur - 1));
-            let mut want = String::new();
-            if labelled {
-                let _ = write!(want, "({cur} / {n})");
-            } else {
-                let _ = write!(want, "/ {n}");
-            }
-            if self.count_text_for != Some(count) || self.count_text != want {
-                self.count_text = want;
-                self.count_text_for = Some(count);
-            }
-            ui.add_space(4.0);
-            let count_w = if labelled { 64.0 } else { 46.0 };
-            let (cr, _) = ui.allocate_exact_size(Vec2::new(count_w, 24.0), Sense::hover());
-            ui.painter().text(cr.left_center(), Align2::LEFT_CENTER, self.count_text.as_str(), FontId::proportional(12.0), *TEXT_DIM);
-
-            ui.add_enabled_ui(cur < n, |ui| {
-                if motion::icon_btn(ui, Icon::Right, Vec2::new(24.0, 24.0), false, T::TipNextPage.get()).clicked() {
-                    vp.next_page();
-                }
-                if motion::icon_btn(ui, Icon::LastPage, Vec2::new(24.0, 24.0), false, T::TipLastPage.get()).clicked() {
-                    vp.go_to_page(n.saturating_sub(1));
-                }
-            });
-        });
-
-        // 3. Left zone: Document filename pill + Reading Mode quick cycle chip (bounded left of center).
-        let left_avail = (center_slot.left() - rect.left() - 12.0).max(0.0);
-        if left_avail >= 60.0 {
-            let left_slot = Rect::from_min_size(rect.min, Vec2::new(left_avail, rect.height()));
-            ui.scope_builder(UiBuilder::new().max_rect(left_slot).layout(Layout::left_to_right(Align::Center)), |ui| {
-                ui.set_clip_rect(left_slot.intersect(ui.clip_rect()));
-                ui.spacing_mut().item_spacing.x = 6.0;
-
-                // Reading mode quick pill (click cycles Day -> Night -> Sepia).
-                let rm = crate::settings::get().reading;
-                let rm_label = crate::readmode::ReadingMode::label(rm.paper);
-                let rm_icon = match rm.paper {
-                    crate::readmode::Paper::Day => Icon::Sun,
-                    crate::readmode::Paper::Night => Icon::Moon,
-                    _ => Icon::BookOpen,
-                };
-                let rm_g = ui.painter().layout_no_wrap(rm_label.to_owned(), FontId::proportional(11.5), Color32::PLACEHOLDER);
-                let rm_w = 8.0 + 13.0 + 5.0 + rm_g.size().x + 8.0;
-                let (rm_r, rm_resp) = ui.allocate_exact_size(Vec2::new(rm_w, 24.0), Sense::click());
-                let rm_h = motion::hover_t(ui, rm_resp.id.with("rmh"), rm_resp.hovered() || rm_resp.has_focus());
-                let rm_active = rm.paper != crate::readmode::Paper::Day;
-                if ui.is_rect_visible(rm_r) {
-                    let p = ui.painter();
-                    let bg = if rm_active {
-                        motion::mix(*ACCENT_SOFT, *HOVER, rm_h * 0.3)
-                    } else {
-                        HOVER.gamma_multiply(rm_h)
-                    };
-                    if bg.a() > 0 {
-                        p.rect_filled(rm_r, CornerRadius::same(RADIUS_SM), bg);
-                    }
-                    let fg = if rm_active { *ACCENT } else { motion::mix(*TEXT_DIM, *TEXT_STRONG, rm_h) };
-                    icons::paint(p, Rect::from_center_size(Pos2::new(rm_r.left() + 14.0, rm_r.center().y), Vec2::splat(13.0)), rm_icon, fg);
-                    p.galley(Pos2::new(rm_r.left() + 26.0, rm_r.center().y - rm_g.size().y * 0.5), rm_g, fg);
-                }
-                rm_resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, T::TipCycleReading.get()));
-                if rm_resp.on_hover_text(T::TipCycleReading.get()).clicked() {
-                    actions.push(UiAction::Settings(crate::settings::Change::Reading(rm.cycled())));
-                }
-
-                // Document filename pill (opens Properties).
-                let name = match inp.status {
-                    DocStatus::Ready { name } => name.as_str(),
-                    _ => "",
-                };
-                let rem = (left_slot.right() - ui.cursor().left() - 6.0).max(0.0);
-                if !name.is_empty() && rem >= 48.0 {
-                    let mut job = egui::text::LayoutJob::simple_singleline(name.to_owned(), FontId::proportional(11.5), *TEXT_DIM);
-                    job.wrap = egui::text::TextWrapping::truncate_at_width((rem - 20.0).max(20.0));
-                    let g = ui.painter().layout_job(job);
-                    let w = (g.size().x + 14.0).min(rem);
-                    let (fr, fresp) = ui.allocate_exact_size(Vec2::new(w, 24.0), Sense::click());
-                    let fh = motion::hover_t(ui, fresp.id.with("fh"), fresp.hovered());
-                    if ui.is_rect_visible(fr) {
-                        if fh > 0.01 {
-                            ui.painter().rect_filled(fr, CornerRadius::same(RADIUS_SM), HOVER.gamma_multiply(fh));
-                        }
-                        ui.painter().galley(
-                            Pos2::new(fr.left() + 7.0, fr.center().y - g.size().y * 0.5),
-                            g,
-                            motion::mix(*TEXT_DIM, *TEXT_STRONG, fh),
-                        );
-                    }
-                    fresp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, T::TipDocProps.get()));
-                    let tip = inp
-                        .doc
-                        .map(|d| format!("{}\n{}", d.path.display(), T::TipDocProps.get()))
-                        .unwrap_or_else(|| T::TipDocProps.get().to_owned());
-                    if fresp.on_hover_text(tip).clicked() {
-                        self.open_properties();
-                    }
-                }
-            });
-        }
-    }
 
     // --------------------------------------------------------- file & main menus
 
@@ -1847,7 +1261,9 @@ impl Ui {
 
     // --------------------------------------------------- icon rail & sidebar
 
-    fn nav_rail(&mut self, ui: &mut egui::Ui, outline_empty: bool, results: bool, extra: (bool, bool), layers: bool, signatures: bool) {
+    fn side_panel(&mut self, ui: &mut egui::Ui, inp: &UiInput, vp: &mut Viewport, actions: &mut Vec<UiAction>) {
+        let results = self.search_open && inp.search.active;
+        let extra = crate::docextras_ui::side_tabs(inp.extras);
         use crate::nav::{tab_icon, tab_tip, tab_title, SideTab};
         let mut tabs = vec![SideTab::Pages, SideTab::Outline, SideTab::Comments];
         if results {
@@ -1856,82 +1272,51 @@ impl Ui {
         if extra.0 {
             tabs.push(SideTab::Attachments);
         }
-        if layers {
+        if inp.layers.is_some() {
             tabs.push(SideTab::Layers);
         }
-        if signatures {
+        if crate::sig_panel::wanted(inp.signatures) {
             tabs.push(SideTab::Signatures);
         }
         if extra.1 {
             tabs.push(SideTab::Tags);
         }
 
-        ui.with_layout(Layout::top_down(Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.y = 4.0;
+        ui.spacing_mut().item_spacing.y = 4.;
+        ui.add_space(5.);
+        ui.horizontal_wrapped(|ui| {
+            ui.add_space(6.);
+            ui.spacing_mut().item_spacing = vec2(3., 3.);
             for t in tabs {
-                let active = self.sidebar && self.side_tab == t;
-                let dim = t == SideTab::Outline && outline_empty;
                 let title = tab_title(t);
-                let tip = match tab_tip(t) {
-                    Some(desc) => format!("{title} — {desc}"),
-                    None => title.to_owned(),
-                };
-                if motion::rail_btn(ui, tab_icon(t), active, dim, &tip).clicked() {
-                    if active {
-                        self.sidebar = false;
-                    } else {
-                        self.sidebar = true;
-                        self.side_tab = t;
-                        self.thumb_follow = None;
-                    }
+                let tip = tab_tip(t).map_or_else(|| title.to_owned(), |s| format!("{title} · {s}"));
+                let active = self.side_tab == t;
+                let r = motion::icon_btn(ui, tab_icon(t), Vec2::splat(35.), active, &tip);
+                if r.clicked() {
+                    self.side_tab = t;
+                    self.thumb_follow = None;
                 }
             }
         });
-
-        // Bottom utility icons anchored at the bottom of the rail.
-        ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.y = 4.0;
-            if motion::rail_btn(ui, Icon::Settings, self.settings.open, false, T::MenuSettings.get()).clicked() {
-                self.dialog = None;
-                self.settings.toggle();
-            }
-            if motion::rail_btn(ui, Icon::Info, self.dialog == Some(Dialog::Properties), false, T::TipDocProps.get()).clicked() {
-                self.open_properties();
-            }
-        });
-    }
-
-    /// The collapsible 244 pt side panel with a crisp titled header + close icon.
-    fn side_panel(&mut self, ui: &mut egui::Ui, inp: &UiInput, vp: &mut Viewport, actions: &mut Vec<UiAction>) {
-        // Panel header bar (38 pt).
+        let fade = motion::fade_in(ui, Id::unique(("panel", self.side_tab as u8)));
+        ui.multiply_opacity(fade);
+        // Panel title and contextual actions.
         let header_r = ui
-            .allocate_ui_with_layout(Vec2::new(ui.available_width(), 38.0), Layout::left_to_right(Align::Center), |ui| {
+            .allocate_ui_with_layout(Vec2::new(ui.available_width(), 44.0), Layout::left_to_right(Align::Center), |ui| {
                 ui.add_space(12.0);
                 ui.add(
-                    egui::Label::new(
-                        RichText::new(crate::nav::tab_title(self.side_tab))
-                            .font(crate::theme::semibold(13.0))
-                            .color(TEXT_STRONG),
-                    )
-                    .selectable(false),
+                    egui::Label::new(RichText::new(crate::nav::tab_title(self.side_tab)).font(crate::theme::semibold(15.0)).color(TEXT_STRONG))
+                        .selectable(false),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.add_space(8.0);
                     if motion::icon_btn(ui, Icon::Close, Vec2::splat(24.0), false, T::TipClosePanel.get()).clicked() {
                         self.sidebar = false;
                     }
-                    if self.side_tab == crate::nav::SideTab::Outline {
-                        if motion::icon_btn(
-                            ui,
-                            Icon::EditText,
-                            Vec2::splat(24.0),
-                            false,
-                            crate::bookmark_editor::text::T::Menu.get(),
-                        )
-                        .clicked()
-                        {
-                            actions.push(UiAction::PageTool(crate::pagetools::Tool::Bookmarks));
-                        }
+                    if self.side_tab == crate::nav::SideTab::Outline
+                        && motion::icon_btn(ui, Icon::EditText, Vec2::splat(24.0), false, crate::bookmark_editor::text::T::Menu.get()).clicked()
+                    {
+                        actions.push(UiAction::PageTool(crate::pagetools::Tool::Bookmarks));
                     }
                 });
             })
@@ -2027,19 +1412,17 @@ impl Ui {
                 } else {
                     Vec2::new(thumb_box.y * aspect, thumb_box.y)
                 };
-                let img = Rect::from_center_size(egui::pos2(cell.center().x, cell.top() + 12.0 + thumb_box.y * 0.5), size);
+                let paper = Rect::from_center_size(egui::pos2(cell.center().x, cell.top() + 12.0 + thumb_box.y * 0.5), size);
                 let is_cur = Some(i) == cur;
-                let hover = motion::hover_t(ui, resp.id.with("th"), resp.hovered());
+                let hover = motion::hover_t(ui, resp.id.with("th"), resp.hovered() || resp.has_focus());
+                let selection = motion::toggle_t(ui, resp.id.with(("current-thumb", i)), is_cur);
+                let img = paper.translate(vec2(0., -hover * 2. + motion::press(ui, &resp) * 2.));
                 let p = ui.painter();
 
-                // Soft elevated card container around thumbnail when active or hovered.
-                let card = Rect::from_min_max(
-                    Pos2::new(cell.left() + 10.0, cell.top() + 4.0),
-                    Pos2::new(cell.right() - 10.0, cell.bottom() - 4.0),
-                );
-                if is_cur {
-                    p.rect_filled(card, CornerRadius::same(RADIUS_LG), *ACCENT_SOFT);
-                } else if hover > 0.01 {
+                // The page outline marks selection. A light wash tracks the pointer.
+                let card =
+                    Rect::from_min_max(Pos2::new(cell.left() + 10.0, cell.top() + 4.0), Pos2::new(cell.right() - 10.0, cell.bottom() - 4.0));
+                if hover > 0.01 {
                     p.rect_filled(card, CornerRadius::same(RADIUS_LG), HOVER.gamma_multiply(hover));
                 }
 
@@ -2060,33 +1443,16 @@ impl Ui {
                         p.rect_filled(img, CornerRadius::same(2), *PLACEHOLDER);
                     }
                 }
-                let edge = if is_cur {
-                    Stroke::new(2.0, *ACCENT)
-                } else if hover > 0.2 {
-                    Stroke::new(1.0, motion::mix(*PAGE_EDGE, *HOVER_EDGE, hover))
-                } else {
-                    Stroke::new(1.0, *PAGE_EDGE)
-                };
-                p.rect_stroke(img, CornerRadius::same(2), edge, StrokeKind::Outside);
-
-                // Crisp page label pill below the thumbnail.
+                let edge = motion::mix(motion::mix(PAGE_EDGE, HOVER_EDGE, hover), ACCENT, selection);
+                p.rect_stroke(img.expand(2. * selection), 3, Stroke::new(1. + selection, edge), StrokeKind::Outside);
                 let label_text = crate::docextras_ui::page_label(inp, i);
-                let label_y = cell.top() + 12.0 + thumb_box.y + 13.0;
-                if is_cur {
-                    let g = p.layout_no_wrap(label_text, crate::theme::semibold(11.0), *crate::theme::ON_ACCENT_FILL);
-                    let pill = Rect::from_center_size(Pos2::new(cell.center().x, label_y), Vec2::new((g.size().x + 14.0).max(26.0), 18.0));
-                    p.rect_filled(pill, CornerRadius::same(9), *crate::theme::ACCENT_FILL);
-                    p.galley(Pos2::new(pill.center().x - g.size().x * 0.5, pill.center().y - g.size().y * 0.5), g, *crate::theme::ON_ACCENT_FILL);
-                } else {
-                    p.text(
-                        Pos2::new(cell.center().x, label_y),
-                        Align2::CENTER_CENTER,
-                        label_text,
-                        FontId::proportional(11.5),
-                        motion::mix(*TEXT_DIM, *TEXT, hover),
-                    );
-                }
-                if resp.clicked() {
+                let label_y = cell.top() + 12. + thumb_box.y + 16.;
+                let ink = motion::mix(TEXT_DIM, ACCENT, selection);
+                let g = p.layout_no_wrap(label_text, crate::theme::semibold(12.), ink);
+                let bounds = Rect::from_center_size(egui::pos2(cell.center().x, label_y), vec2(g.size().x + 18., 20.));
+                p.rect_filled(bounds, 7, ACCENT_SOFT.gamma_multiply(selection));
+                p.galley(bounds.center() - g.size() * 0.5, g, ink);
+                if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     go = Some(i);
                 }
             }
@@ -2098,195 +1464,17 @@ impl Ui {
         }
     }
 
-    // -------------------------------------------------------------- welcome
-
-    fn welcome(&mut self, ui: &mut egui::Ui, rect: Rect, inp: &UiInput, actions: &mut Vec<UiAction>) {
-        use crate::create_export::Create;
-        use crate::pagetools::Tool;
-
-        let max_w = 820.0_f32.min(rect.width() - 48.0).max(280.0);
-        let pad_x = ((rect.width() - max_w) * 0.5).max(16.0);
-        let content_rect = Rect::from_min_max(Pos2::new(rect.left() + pad_x, rect.top()), Pos2::new(rect.right() - pad_x, rect.bottom()));
-
-        ui.scope_builder(UiBuilder::new().max_rect(content_rect), |ui| {
-            egui::ScrollArea::vertical()
-                .id_salt("welcome-dashboard-scroll")
-                .auto_shrink(false)
-                .show(ui, |ui| {
-                    ui.set_width(max_w);
-                    ui.spacing_mut().item_spacing.y = 0.0;
-                    let top_pad = if rect.height() > 680.0 { 36.0 } else { 20.0 };
-                    ui.add_space(top_pad);
-
-                    // ── Hero Open / Drop Card ──────────────────────────────
-                    Frame::new()
-                        .fill(*CARD_BG)
-                        .stroke(Stroke::new(1.0, *CARD_EDGE))
-                        .corner_radius(CornerRadius::same(14))
-                        .inner_margin(Margin::symmetric(28, 24))
-                        .show(ui, |ui| {
-                            ui.set_width((max_w - 56.0).max(200.0));
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing.x = 18.0;
-                                if let Some(tex) = motion::brand_logo(ui.ctx(), true) {
-                                    let (lr, _) = ui.allocate_exact_size(Vec2::splat(54.0), Sense::hover());
-                                    ui.painter().image(
-                                        tex.id(),
-                                        lr,
-                                        Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                                        Color32::WHITE,
-                                    );
-                                }
-                                ui.vertical(|ui| {
-                                    ui.spacing_mut().item_spacing.y = 4.0;
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new("Velor")
-                                                .font(crate::theme::semibold(22.0))
-                                                .color(TEXT_STRONG),
-                                        )
-                                        .selectable(false),
-                                    );
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new(T::WelcomeSubtitle.get())
-                                                .size(13.0)
-                                                .color(TEXT_DIM),
-                                        )
-                                        .selectable(false),
-                                    );
-                                    ui.add(
-                                        egui::Label::new(
-                                            RichText::new(T::WelcomeHint.get())
-                                                .size(12.0)
-                                                .color(TEXT_DISABLED),
-                                        )
-                                        .selectable(false),
-                                    );
-                                });
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    let open = motion::primary_btn(ui, T::WelcomeOpen.get(), Vec2::new(148.0, 38.0));
-                                    if open.on_hover_text("Ctrl+O").clicked() {
-                                        actions.push(UiAction::OpenDialog);
-                                    }
-                                });
-                            });
-                        });
-
-                    ui.add_space(26.0);
-
-                    // ── Quick Tools 3×2 Card Grid ─────
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(T::QuickTools.get())
-                                .font(crate::theme::semibold(11.0))
-                                .color(TEXT_DIM),
-                        )
-                        .selectable(false),
-                    );
-                    ui.add_space(10.0);
-
-                    let cols: usize = if max_w >= 640.0 { 3 } else if max_w >= 420.0 { 2 } else { 1 };
-                    let gap = 12.0_f32;
-                    let card_w = ((max_w - gap * (cols as f32 - 1.0)) / cols as f32).floor();
-                    let card_h = 74.0_f32;
-                    let tools: [(Icon, T, T, fn(&mut Vec<UiAction>)); 6] = [
-                        (Icon::Merge, T::ToolMergeTitle, T::ToolMergeDesc, |a| a.push(UiAction::PageTool(Tool::Merge))),
-                        (Icon::AddImage, T::ToolImagesTitle, T::ToolImagesDesc, |a| {
-                            a.push(UiAction::PageTool(Tool::Create(Create::Images)))
-                        }),
-                        (Icon::BlankPage, T::ToolBlankTitle, T::ToolBlankDesc, |a| {
-                            a.push(UiAction::PageTool(Tool::Create(Create::Blank)))
-                        }),
-                        (Icon::FileDoc, T::ToolTextTitle, T::ToolTextDesc, |a| {
-                            a.push(UiAction::PageTool(Tool::Create(Create::Text)))
-                        }),
-                        (Icon::Snapshot, T::ToolClipTitle, T::ToolClipDesc, |a| {
-                            a.push(UiAction::PageTool(Tool::Create(Create::Clipboard)))
-                        }),
-                        (Icon::Compare, T::ToolCompareTitle, T::ToolCompareDesc, |_| crate::app::compare_ui::request_open()),
-                    ];
-                    for row in tools.chunks(cols) {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = gap;
-                            for &(icon, title, desc, trigger) in row {
-                                if welcome_tool_card(ui, Vec2::new(card_w, card_h), icon, title.get(), desc.get()) {
-                                    trigger(actions);
-                                }
-                            }
-                        });
-                        ui.add_space(gap);
-                    }
-
-                    ui.add_space(18.0);
-
-                    // ── Recent Documents Section ───────────────────────────
-                    let recent = &inp.recent[..inp.recent.len().min(8)];
-                    ui.horizontal(|ui| {
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(T::Recent.get())
-                                    .font(crate::theme::semibold(11.0))
-                                    .color(TEXT_DIM),
-                            )
-                            .selectable(false),
-                        );
-                        if !recent.is_empty() {
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                let clear = ui.add(
-                                    Button::new(RichText::new(T::Clear.get()).size(11.5).color(TEXT_DIM))
-                                        .frame(false)
-                                        .min_size(Vec2::new(0.0, 22.0)),
-                                );
-                                if clear.clicked() {
-                                    actions.push(UiAction::ClearRecent);
-                                }
-                            });
-                        }
-                    });
-                    ui.add_space(8.0);
-
-                    Frame::new()
-                        .fill(*CARD_BG)
-                        .stroke(Stroke::new(1.0, *CARD_EDGE))
-                        .corner_radius(CornerRadius::same(12))
-                        .inner_margin(Margin::symmetric(8, 6))
-                        .show(ui, |ui| {
-                            ui.set_width((max_w - 16.0).max(200.0));
-                            ui.spacing_mut().item_spacing.y = 2.0;
-                            if recent.is_empty() {
-                                ui.add_space(18.0);
-                                ui.vertical_centered(|ui| {
-                                    ui.add(egui::Label::new(RichText::new(T::NoRecentHint.get()).color(TEXT_DISABLED)).selectable(false));
-                                });
-                                ui.add_space(18.0);
-                            } else {
-                                for (idx, e) in recent.iter().enumerate() {
-                                    if idx > 0 {
-                                        let sep = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover()).0;
-                                        ui.painter().rect_filled(sep.shrink2(Vec2::new(10.0, 0.0)), CornerRadius::ZERO, *CHROME_EDGE);
-                                    }
-                                    if recent_row(ui, e) {
-                                        actions.push(UiAction::OpenPath(e.path.clone()));
-                                    }
-                                }
-                            }
-                        });
-                    ui.add_space(28.0);
-                });
-        });
-    }
-
     // --------------------------------------------------------------- search
 
-    /// The sleek floating search bar in the top-right corner of the page area.
+    /// Search stays on one line until the reader asks for filters or other locations.
     fn search_bar(&mut self, ctx: &egui::Context, rect: Rect, inp: &UiInput, actions: &mut Vec<UiAction>) -> Option<Rect> {
         if !self.search_open {
             return None;
         }
         let id = Id::unique("search_field");
         let st = inp.search;
-        let frame = crate::toolkit::floating_frame(ctx).inner_margin(Margin::symmetric(10, 8));
+        let frame = crate::toolkit::floating_frame(ctx).inner_margin(Margin::symmetric(10, 7));
+        let width = (ctx.content_rect().width() - 102.0).clamp(210.0, 462.0);
         let mut close = false;
         let area = egui::Area::new(Id::unique("search-bar"))
             .order(egui::Order::Foreground)
@@ -2298,19 +1486,22 @@ impl Ui {
                     ui.multiply_opacity(fade);
                 }
                 frame.show(ui, |ui| {
-                    ui.horizontal(|ui| {
+                    ui.set_width(width);
+                    ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = 3.0;
                         if self.focus_search > 0 {
                             ui.ctx().memory_mut(|m| m.request_focus(id));
                         }
                         let (ic_r, _) = ui.allocate_exact_size(Vec2::new(20.0, 28.0), Sense::hover());
-                        icons::paint(ui.painter(), Rect::from_center_size(ic_r.center(), Vec2::splat(14.5)), Icon::Search, *TEXT_DIM);
+                        icons::paint(ui.painter(), Rect::from_center_size(ic_r.center(), Vec2::splat(19.0)), Icon::Search, *ACCENT);
 
                         let r = ui.add(
                             TextEdit::singleline(&mut self.search_text)
                                 .id(id)
-                                .desired_width(194.0)
-                                .margin(Margin::symmetric(7, 5))
+                                .desired_width(if width < 380.0 { width - 32.0 } else { width - 285.0 })
+                                .font(FontId::proportional(14.0))
+                                .frame(Frame::NONE)
+                                .margin(Margin::symmetric(3, 5))
                                 .hint_text(T::SearchHint.get()),
                         );
                         crate::a11y::label(&r, egui::accesskit::Role::SearchInput, T::SearchHint.get());
@@ -2327,23 +1518,6 @@ impl Ui {
                             actions.push(UiAction::Search(self.search_text.clone()));
                         }
 
-                        // Comparison option toggles (aligned 28pt height).
-                        let o = &mut self.search_opts;
-                        let mut changed = false;
-                        for (on, label, tip) in [
-                            (&mut o.case_sensitive, "Aa", T::SearchCase.get()),
-                            (&mut o.whole_word, "ab", T::SearchWord.get()),
-                            (&mut o.ignore_diacritics, "č=c", T::SearchDiacritics.get()),
-                            (&mut o.regex, ".*", T::SearchRegex.get()),
-                        ] {
-                            if text_toggle(ui, label, *on, label == "ab", tip).clicked() {
-                                *on = !*on;
-                                changed = true;
-                            }
-                        }
-                        if changed {
-                            actions.push(UiAction::Search(self.search_text.clone()));
-                        }
                         if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
                             let back = ui.input(|i| i.modifiers.shift);
                             actions.push(if back { UiAction::SearchPrev } else { UiAction::SearchNext });
@@ -2373,6 +1547,13 @@ impl Ui {
                                 self.side_tab = crate::nav::SideTab::Results;
                             }
                         }
+                        let o = self.search_opts;
+                        let filters = o.case_sensitive || o.whole_word || o.regex || !o.ignore_diacritics;
+                        if motion::icon_btn_badge(ui, Icon::Tools, Vec2::splat(28.0), self.search_options_open, filters, T::SearchOptions.get())
+                            .clicked()
+                        {
+                            self.search_options_open = !self.search_options_open;
+                        }
                         if motion::icon_btn(ui, Icon::Close, Vec2::splat(28.0), false, T::CloseEsc.get()).clicked() {
                             close = true;
                         }
@@ -2383,7 +1564,28 @@ impl Ui {
                         ui.add(egui::Label::new(RichText::new(T::SearchBadRegex.fill(&[&first])).size(11.5).color(*DANGER)).wrap());
                     }
                     crate::ocr_ui::search_offer(ui, &st, actions);
-                    crate::search_scope::bar_row(ui, &self.search_text, self.search_opts, actions);
+                    if self.search_options_open {
+                        let amount = motion::fade_in(ui, Id::unique("filter-drawer"));
+                        ui.multiply_opacity(amount);
+                        ui.separator();
+                        let o = &mut self.search_opts;
+                        let before = *o;
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing.x = 12.0;
+                            ui.checkbox(&mut o.case_sensitive, T::SearchCase.get());
+                            ui.checkbox(&mut o.whole_word, T::SearchWord.get());
+                            ui.checkbox(&mut o.ignore_diacritics, T::IgnoreMarks.get()).on_hover_text(T::SearchDiacritics.get());
+                            ui.checkbox(&mut o.regex, T::SearchRegex.get());
+                        });
+                        if *o != before {
+                            actions.push(UiAction::Search(self.search_text.clone()));
+                        }
+                    }
+                    // A non-document scope is a live search. Keep both its
+                    // name and its change dispatch visible while it is active.
+                    if self.search_options_open || crate::search_scope::scope() != crate::search_scope::Scope::Document {
+                        crate::search_scope::bar_row(ui, &self.search_text, self.search_opts, actions);
+                    }
                 });
             });
         if close {
@@ -2416,10 +1618,7 @@ impl Ui {
                 let mut close_x = false;
                 crate::a11y::dialog_title(ui, title);
                 ui.horizontal(|ui| {
-                    ui.add(
-                        egui::Label::new(RichText::new(title).font(crate::theme::semibold(17.0)).color(TEXT_STRONG))
-                            .selectable(false),
-                    );
+                    ui.add(egui::Label::new(RichText::new(title).font(crate::theme::semibold(17.0)).color(TEXT_STRONG)).selectable(false));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if motion::icon_btn(ui, Icon::Close, Vec2::splat(28.0), false, T::Close.get()).clicked() {
                             close_x = true;
@@ -2445,10 +1644,8 @@ impl Ui {
                                         .inner_margin(Margin::symmetric(7, 3))
                                         .show(ui, |ui| {
                                             ui.add(
-                                                egui::Label::new(
-                                                    RichText::new(keys).font(crate::theme::semibold(11.5)).color(TEXT_STRONG),
-                                                )
-                                                .selectable(false),
+                                                egui::Label::new(RichText::new(keys).font(crate::theme::semibold(11.5)).color(TEXT_STRONG))
+                                                    .selectable(false),
                                             );
                                         });
                                     ui.add(egui::Label::new(RichText::new(what).color(TEXT)).selectable(false).wrap());
@@ -2522,35 +1719,6 @@ impl Ui {
 
 // ------------------------------------------------------------------- widgets
 
-/// A small toggle of the search bar showing `label` (a few characters).
-fn text_toggle(ui: &mut egui::Ui, label: &str, on: bool, bounded: bool, tip: &str) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(28.0, 28.0), Sense::click());
-    let hover = motion::hover_t(ui, resp.id.with("tth"), resp.hovered() || resp.has_focus());
-    let sel_t = motion::toggle_t(ui, resp.id.with("tts"), on);
-    if ui.is_rect_visible(rect) {
-        let bg = if resp.is_pointer_button_down_on() {
-            *PRESSED
-        } else if sel_t > 0.01 {
-            motion::mix(HOVER.gamma_multiply(hover), *ACCENT_SOFT, sel_t)
-        } else {
-            HOVER.gamma_multiply(hover)
-        };
-        if bg.a() > 0 {
-            ui.painter().rect_filled(rect, CornerRadius::same(RADIUS), bg);
-        }
-        let color = motion::mix(motion::mix(*TEXT_DIM, *TEXT_STRONG, hover), *ACCENT, sel_t);
-        let c = rect.center() - Vec2::new(0.0, if bounded { 1.5 } else { 0.0 });
-        ui.painter().text(c, Align2::CENTER_CENTER, label, FontId::proportional(12.0), color);
-        if bounded {
-            let (y, x0, x1) = (rect.center().y + 6.5, rect.center().x - 7.0, rect.center().x + 7.0);
-            let s = Stroke::new(1.0, color);
-            ui.painter().line(vec![egui::pos2(x0, y - 2.5), egui::pos2(x0, y), egui::pos2(x1, y), egui::pos2(x1, y - 2.5)], s);
-        }
-    }
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, tip));
-    resp.on_hover_text(tip)
-}
-
 /// A field that gets the focus has its whole text selected, so that typing
 /// replaces the value instead of adding to it.
 fn select_all_on_focus(ui: &egui::Ui, r: &egui::Response, id: Id, text: &str) {
@@ -2560,38 +1728,6 @@ fn select_all_on_focus(ui: &egui::Ui, r: &egui::Response, id: Id, text: &str) {
         state.store(ui.ctx(), id);
         ui.ctx().request_repaint();
     }
-}
-
-/// Interactive Quick Tool card on the Welcome Dashboard.
-fn welcome_tool_card(ui: &mut egui::Ui, size: Vec2, icon: Icon, title: &str, desc: &str) -> bool {
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let hover = motion::hover_t(ui, resp.id.with("wtc"), resp.hovered() || resp.has_focus());
-    if ui.is_rect_visible(rect) {
-        let p = ui.painter();
-        motion::paint_card(p, rect, RADIUS_LG, hover, resp.is_pointer_button_down_on());
-        // Accent-tinted rounded icon badge on the left.
-        let badge = Rect::from_center_size(Pos2::new(rect.left() + 30.0, rect.center().y), Vec2::splat(36.0));
-        let badge_fill = motion::mix(*ACCENT_SOFT, *ACCENT, hover * 0.14);
-        p.rect_filled(badge, CornerRadius::same(RADIUS), badge_fill);
-        icons::paint(p, Rect::from_center_size(badge.center(), Vec2::splat(17.0)), icon, *ACCENT);
-
-        let text_x = badge.right() + 14.0;
-        let max_w = (rect.right() - 14.0 - text_x).max(40.0);
-        let mut tj = egui::text::LayoutJob::simple_singleline(title.to_owned(), crate::theme::semibold(13.0), motion::mix(*TEXT, *TEXT_STRONG, hover));
-        tj.wrap = egui::text::TextWrapping::truncate_at_width(max_w);
-        let tg = p.layout_job(tj);
-        let mut dj = egui::text::LayoutJob::simple_singleline(desc.to_owned(), FontId::proportional(11.5), *TEXT_DIM);
-        dj.wrap = egui::text::TextWrapping::truncate_at_width(max_w);
-        let dg = p.layout_job(dj);
-
-        let total_h = tg.size().y + 3.0 + dg.size().y;
-        let top_y = rect.center().y - total_h * 0.5;
-        let th = tg.size().y;
-        p.galley(Pos2::new(text_x, top_y), tg, *TEXT_STRONG);
-        p.galley(Pos2::new(text_x, top_y + th + 3.0), dg, *TEXT_DIM);
-    }
-    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, title));
-    resp.clicked()
 }
 
 /// The page layouts as menu lines, then page by page on or off.
@@ -2662,7 +1798,11 @@ fn ease_out_cubic(x: f32) -> f32 {
 }
 
 fn section_ease(raw: f32, opening: bool) -> f32 {
-    if opening { ease_out_cubic(raw) } else { 1.0 - ease_out_cubic(1.0 - raw) }
+    if opening {
+        ease_out_cubic(raw)
+    } else {
+        1.0 - ease_out_cubic(1.0 - raw)
+    }
 }
 
 fn chevron_points(c: egui::Pos2, t: f32) -> [egui::Pos2; 3] {
@@ -2688,7 +1828,11 @@ fn open_row_fill(hover: f32) -> Color32 {
 }
 
 fn separator_color() -> Color32 {
-    if crate::theme::is_high_contrast() { *POPUP_EDGE } else { mix(POPUP_EDGE, POPUP_BG, 0.35) }
+    if crate::theme::is_high_contrast() {
+        *POPUP_EDGE
+    } else {
+        mix(POPUP_EDGE, POPUP_BG, 0.35)
+    }
 }
 
 pub(crate) fn menu_style(s: &mut egui::Style) {
@@ -2723,6 +1867,14 @@ pub(crate) fn show_menu<R>(popup: Popup<'_>, add: impl FnOnce(&mut egui::Ui) -> 
         }
         Frame::popup(ui.style()).show(ui, add).inner
     })
+}
+
+/// Menus attached to the top or bottom bar can be taller than a short window.
+fn scroll_menu(popup: Popup<'_>, add: impl FnOnce(&mut egui::Ui)) {
+    show_menu(popup, |ui| {
+        let height = (ui.ctx().content_rect().height() - TOOLBAR_H - 32.0).max(100.0);
+        egui::ScrollArea::vertical().max_height(height).show(ui, add);
+    });
 }
 
 fn menu_fade(ui: &egui::Ui) -> f32 {
@@ -2807,7 +1959,11 @@ fn menu_row(ui: &mut egui::Ui, label: &str, shortcut: &str, checked: bool) -> eg
     resp
 }
 
-pub(crate) fn submenu<R>(ui: &mut egui::Ui, label: impl Into<egui::WidgetText>, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<Option<R>> {
+pub(crate) fn submenu<R>(
+    ui: &mut egui::Ui,
+    label: impl Into<egui::WidgetText>,
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> egui::InnerResponse<Option<R>> {
     let label: egui::WidgetText = label.into();
     let text = label.text();
     let level = ui.scope_id().with("pdfrust-menu-section");
@@ -2842,13 +1998,15 @@ pub(crate) fn submenu<R>(ui: &mut egui::Ui, label: impl Into<egui::WidgetText>, 
 
 fn section_row(ui: &mut egui::Ui, text: &str, open: bool, t: f32) -> egui::Response {
     let galley = ui.painter().layout_no_wrap(text.to_owned(), egui::TextStyle::Button.resolve(ui.style()), Color32::PLACEHOLDER);
-    let (rect, resp) = ui.allocate_at_least(Vec2::new(MENU_PAD_L + galley.size().x + MENU_KEYS_GAP + 8.0 + MENU_PAD_R, MENU_ROW_H), Sense::click());
+    let (rect, resp) =
+        ui.allocate_at_least(Vec2::new(MENU_PAD_L + galley.size().x + MENU_KEYS_GAP + 8.0 + MENU_PAD_R, MENU_ROW_H), Sense::click());
     let enabled = ui.is_enabled();
     let hover = menu_anim(ui, resp.id.with("pdfrust-hover"), enabled && (resp.hovered() || resp.has_focus()), HOVER_S);
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
         let hc = crate::theme::is_high_contrast();
-        let fill = if enabled && resp.is_pointer_button_down_on() { *PRESSED } else { mix(HOVER.gamma_multiply(hover), open_row_fill(hover), t) };
+        let fill =
+            if enabled && resp.is_pointer_button_down_on() { *PRESSED } else { mix(HOVER.gamma_multiply(hover), open_row_fill(hover), t) };
         let stroke = if hc && hover > 0.5 { Stroke::new(1.0, *HOVER_EDGE) } else { Stroke::NONE };
         if fill.a() > 0 || stroke != Stroke::NONE {
             p.rect(rect, CornerRadius::same(MENU_ROW_RADIUS), fill, stroke, StrokeKind::Inside);
@@ -2868,7 +2026,10 @@ fn section_body<R>(ui: &mut egui::Ui, key: Id, t: f32, animating: bool, add: imp
     let origin = ui.cursor().min;
     let width = ui.available_width();
     let mut body = ui.new_child(
-        UiBuilder::new().id_salt(key.with("pdfrust-body")).max_rect(Rect::from_min_size(origin, Vec2::new(width, f32::INFINITY))).layout(*ui.layout()),
+        UiBuilder::new()
+            .id_salt(key.with("pdfrust-body"))
+            .max_rect(Rect::from_min_size(origin, Vec2::new(width, f32::INFINITY)))
+            .layout(*ui.layout()),
     );
     if animating {
         let shown = ui.data(|d| d.get_temp::<f32>(h_id)).unwrap_or(0.0) * t;
@@ -2889,7 +2050,10 @@ fn section_body<R>(ui: &mut egui::Ui, key: Id, t: f32, animating: bool, add: imp
         Color32::from_black_alpha(26)
     };
     let rail_top = tray.top() + 6.0;
-    let rail = Rect::from_min_max(egui::pos2(tray.left() + 3.0, rail_top), egui::pos2(tray.left() + 5.0, rail_top + ((tray.height() - 12.0) * t).max(0.0)));
+    let rail = Rect::from_min_max(
+        egui::pos2(tray.left() + 3.0, rail_top),
+        egui::pos2(tray.left() + 5.0, rail_top + ((tray.height() - 12.0) * t).max(0.0)),
+    );
     let rail_color = if hc { *ACCENT } else { ACCENT.gamma_multiply(0.45) };
     body.painter().set(
         bg,
@@ -2958,62 +2122,6 @@ fn display_name(path: &std::path::Path) -> String {
     path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
-/// A recent document row inside the Welcome Dashboard's Recent card.
-fn recent_row(ui: &mut egui::Ui, e: &Entry) -> bool {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 44.0), Sense::click());
-    let name_str = display_name(&e.path);
-    let page_str = T::RecentPage.fill(&[&(e.page + 1)]);
-    if crate::a11y::on(&resp) {
-        crate::a11y::label(&resp, egui::accesskit::Role::Button, &format!("{name_str}, {page_str}"));
-    }
-    let hover = motion::hover_t(ui, resp.id.with("rrh"), resp.hovered() || resp.has_focus());
-    if ui.is_rect_visible(rect) {
-        let p = ui.painter();
-        if resp.is_pointer_button_down_on() {
-            p.rect_filled(rect, CornerRadius::same(RADIUS), *PRESSED);
-        } else if hover > 0.01 {
-            p.rect_filled(rect, CornerRadius::same(RADIUS), HOVER.gamma_multiply(hover));
-        }
-        // Subtle document icon badge on the left.
-        let ic_box = Rect::from_center_size(Pos2::new(rect.left() + 22.0, rect.center().y), Vec2::splat(28.0));
-        p.rect_filled(ic_box, CornerRadius::same(RADIUS_SM), motion::mix(*SURFACE_BG, *ACCENT_SOFT, hover));
-        icons::paint(
-            p,
-            Rect::from_center_size(ic_box.center(), Vec2::splat(15.0)),
-            Icon::FileDoc,
-            motion::mix(*TEXT_DIM, *ACCENT, hover),
-        );
-
-        // Page pill badge on the right.
-        let pg_g = p.layout_no_wrap(page_str, FontId::proportional(11.0), *TEXT_DIM);
-        let pg_w = pg_g.size().x + 14.0;
-        let pg_r = Rect::from_min_size(Pos2::new(rect.right() - 12.0 - pg_w, rect.center().y - 9.5), Vec2::new(pg_w, 19.0));
-        p.rect(pg_r, CornerRadius::same(9), *SURFACE_BG, Stroke::new(1.0, *CHROME_EDGE), StrokeKind::Inside);
-        p.galley(Pos2::new(pg_r.left() + 7.0, pg_r.center().y - pg_g.size().y * 0.5), pg_g, *TEXT_DIM);
-
-        // Filename + muted parent directory in the middle.
-        let text_l = ic_box.right() + 12.0;
-        let max_w = (pg_r.left() - 14.0 - text_l).max(40.0);
-        let mut nj = egui::text::LayoutJob::simple_singleline(name_str, crate::theme::semibold(13.0), motion::mix(*TEXT, *TEXT_STRONG, hover));
-        nj.wrap = egui::text::TextWrapping::truncate_at_width(max_w);
-        let ng = p.layout_job(nj);
-        let parent = e.path.parent().map(|d| d.display().to_string()).unwrap_or_default();
-        if parent.is_empty() {
-            p.galley(Pos2::new(text_l, rect.center().y - ng.size().y * 0.5), ng, *TEXT_STRONG);
-        } else {
-            let mut pj = egui::text::LayoutJob::simple_singleline(parent, FontId::proportional(11.0), *TEXT_DIM);
-            pj.wrap = egui::text::TextWrapping::truncate_at_width(max_w);
-            let pg = p.layout_job(pj);
-            let total_h = ng.size().y + 2.0 + pg.size().y;
-            let top = rect.center().y - total_h * 0.5;
-            let nh = ng.size().y;
-            p.galley(Pos2::new(text_l, top), ng, *TEXT_STRONG);
-            p.galley(Pos2::new(text_l, top + nh + 2.0), pg, *TEXT_DIM);
-        }
-    }
-    resp.on_hover_text(e.path.display().to_string()).clicked()
-}
-
 fn error_card(ui: &mut egui::Ui, rect: Rect, name: &str, message: &str) {
     let painter = ui.painter_at(rect);
     let w = (rect.width() - 48.0).clamp(120.0, 520.0);
@@ -3027,13 +2135,7 @@ fn error_card(ui: &mut egui::Ui, rect: Rect, name: &str, message: &str) {
     painter.galley(p, title, *DANGER);
     p.y += th + 10.0;
     painter.galley(p, body, *TEXT_DIM);
-    painter.text(
-        card.center_bottom() + Vec2::new(0.0, 22.0),
-        Align2::CENTER_CENTER,
-        T::ErrorHint.get(),
-        FontId::proportional(12.5),
-        *TEXT_DIM,
-    );
+    painter.text(card.center_bottom() + Vec2::new(0.0, 22.0), Align2::CENTER_CENTER, T::ErrorHint.get(), FontId::proportional(12.5), *TEXT_DIM);
 }
 
 fn results_panel(ui: &mut egui::Ui, inp: &UiInput, actions: &mut Vec<UiAction>) {
@@ -3089,7 +2191,12 @@ fn results_panel(ui: &mut egui::Ui, inp: &UiInput, actions: &mut Vec<UiAction>) 
                 let byte = |c: usize| s.text.char_indices().nth(c).map_or(s.text.len(), |(b, _)| b);
                 let (a, b) = (byte(s.highlight.start), byte(s.highlight.end));
                 let plain = egui::TextFormat { font_id: font.clone(), color: *TEXT, ..Default::default() };
-                let marked = egui::TextFormat { font_id: font, color: *TEXT_STRONG, background: Color32::from_rgba_unmultiplied(245, 190, 40, 110), ..Default::default() };
+                let marked = egui::TextFormat {
+                    font_id: font,
+                    color: *TEXT_STRONG,
+                    background: Color32::from_rgba_unmultiplied(245, 190, 40, 110),
+                    ..Default::default()
+                };
                 job.append(&s.text[..a], 0.0, plain.clone());
                 job.append(&s.text[a..b], 0.0, marked);
                 job.append(&s.text[b..], 0.0, plain);
@@ -3162,11 +2269,9 @@ fn hud_overlay(ctx: &egui::Context, rect: Rect, h: &HudInfo, vp: &Viewport, text
         h.present_mode,
         h.frames_drawn,
     );
-    egui::Area::new(Id::unique("hud"))
-        .fixed_pos(rect.min + Vec2::new(10.0, 10.0))
-        .interactable(false)
-        .order(egui::Order::Foreground)
-        .show(ctx, |ui| {
+    egui::Area::new(Id::unique("hud")).fixed_pos(rect.min + Vec2::new(10.0, 10.0)).interactable(false).order(egui::Order::Foreground).show(
+        ctx,
+        |ui| {
             Frame::new()
                 .fill(Color32::from_rgba_unmultiplied(12, 12, 16, 224))
                 .stroke(Stroke::new(1.0, *POPUP_EDGE))
@@ -3179,7 +2284,8 @@ fn hud_overlay(ctx: &egui::Context, rect: Rect, h: &HudInfo, vp: &Viewport, text
                             .wrap_mode(egui::TextWrapMode::Extend),
                     );
                 });
-        });
+        },
+    );
 }
 
 struct PageOf(Option<(usize, usize)>);
@@ -3271,7 +2377,10 @@ mod tests {
         let [a, tip, b] = chevron_points(c, 0.0);
         assert!(near(tip, c + Vec2::new(1.75, 0.0)) && near(a, c + Vec2::new(-1.75, -3.5)) && near(b, c + Vec2::new(-1.75, 3.5)));
         let [a, tip, b] = chevron_points(c, 1.0);
-        assert!(near(tip, c + Vec2::new(0.0, 1.75)) && near(a, c + Vec2::new(3.5, -1.75)) && near(b, c + Vec2::new(-3.5, -1.75)), "{a:?} {tip:?} {b:?}");
+        assert!(
+            near(tip, c + Vec2::new(0.0, 1.75)) && near(a, c + Vec2::new(3.5, -1.75)) && near(b, c + Vec2::new(-3.5, -1.75)),
+            "{a:?} {tip:?} {b:?}"
+        );
         let [a, tip, b] = chevron_points(c, 0.5);
         assert!(((a - tip).length() - (Vec2::new(-1.75, -3.5) - Vec2::new(1.75, 0.0)).length()).abs() < 1e-4);
         assert!(((b - tip).length() - (a - tip).length()).abs() < 1e-4);
@@ -3343,7 +2452,8 @@ mod tests {
     }
 
     fn click(p: egui::Pos2) -> [Vec<egui::Event>; 2] {
-        let button = |pressed| egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        let button =
+            |pressed| egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
         [vec![egui::Event::PointerMoved(p), button(true)], vec![button(false)]]
     }
 
@@ -3498,7 +2608,11 @@ mod tests {
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         let nodes = |time: f64| {
-            let raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(400.0, 600.0))), time: Some(time), ..Default::default() };
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(400.0, 600.0))),
+                time: Some(time),
+                ..Default::default()
+            };
             let mut out = ctx.run_ui(raw, |ui| {
                 ui.with_layout(Layout::top_down_justified(Align::Min), |ui| {
                     menu_row(ui, "Fit width", "Ctrl+2", true);
@@ -3521,6 +2635,44 @@ mod tests {
         let open = nodes(1.2);
         assert_eq!(find(&open, "View").is_expanded(), Some(true));
         assert_eq!(find(&open, "One page").toggled(), Some(Toggled::False));
+    }
+
+    #[test]
+    fn start_screen_actions_work_at_both_layout_widths() {
+        use crate::l10n::Lang;
+        let recent = [Entry { path: "C:/docs/report.pdf".into(), page: 3 }];
+        for (width, language) in [(560.0, Lang::Hr), (1100.0, Lang::En)] {
+            crate::l10n::set_lang(language);
+            let ctx = egui::Context::default();
+            crate::theme::setup(&ctx);
+            ctx.enable_accesskit();
+            let frame = |events| {
+                let screen = Rect::from_min_size(Pos2::ZERO, Vec2::new(width, 840.0));
+                let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+                let mut actions = Vec::new();
+                let mut out = ctx.run_ui(input, |ui| {
+                    welcome::show(ui, screen, &recent, &mut actions);
+                });
+                out.textures_delta.clear();
+                (actions, out.platform_output.accesskit_update.unwrap().nodes)
+            };
+            let (_, nodes) = frame(Vec::new());
+            for (name, want) in [
+                (T::TipOpen.get(), UiAction::OpenDialog),
+                (T::ToolMergeTitle.get(), UiAction::PageTool(crate::pagetools::Tool::Merge)),
+                (T::ToolBlankTitle.get(), UiAction::PageTool(crate::pagetools::Tool::Create(crate::create_export::Create::Blank))),
+                ("report.pdf", UiAction::OpenPath(recent[0].path.clone())),
+                (T::Clear.get(), UiAction::ClearRecent),
+            ] {
+                let node =
+                    nodes.iter().find(|(_, n)| n.label().is_some_and(|s| s.starts_with(name))).unwrap_or_else(|| panic!("missing {name}"));
+                let bounds = node.1.bounds().unwrap();
+                assert!(bounds.x0 >= 0.0 && bounds.x1 <= f64::from(width), "{name} outside the window");
+                let p = Pos2::new((bounds.x0 + bounds.x1) as f32 * 0.5, (bounds.y0 + bounds.y1) as f32 * 0.5);
+                let actions: Vec<_> = click(p).into_iter().flat_map(|events| frame(events).0).collect();
+                assert_eq!(actions, [want], "{name} at {width}");
+            }
+        }
     }
 
     #[test]

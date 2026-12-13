@@ -53,25 +53,17 @@ impl Printing {
         if self.preview.working() {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
-        // The options beside the preview (260 wide, 14 apart), narrower
-        // in a narrow window; their scroll area grows with them.
-        let options_w = (crate::toolkit::dialog_width(ctx, 340.0 + 274.0) - 274.0).max(260.0);
-        let options_h = (ctx.content_rect().height() - 230.0).clamp(200.0, 560.0);
         let r = egui::Modal::new(Id::unique("pdfrust-print-dialog")).frame(dialog_frame(ctx)).show(ctx, |ui| {
+            ui.set_width(crate::toolkit::dialog_width(ctx, 664.0));
             ui.spacing_mut().item_spacing.y = 4.0;
             ui.add(egui::Label::new(RichText::new(text::T::DialogTitle.get()).font(crate::theme::semibold(16.5)).color(TEXT_STRONG)).selectable(false));
             crate::a11y::dialog_title(ui, text::T::DialogTitle.get());
-            ui.add_space(6.0);
-            ui.horizontal_top(|ui| {
-                ui.vertical(|ui| {
-                    ui.set_width(options_w);
-                    crate::toolkit::scroll(ui, "pdfrust-print-options", options_h, |ui| self.option_controls(ui));
-                });
-                ui.add_space(14.0);
-                ui.vertical(|ui| self.preview_pane(ui));
-            });
-            ui.add_space(8.0);
             ui.add(egui::Label::new(RichText::new(text::T::Note.get()).size(12.0).color(TEXT_DIM)).wrap().selectable(false));
+            ui.add_space(6.0);
+            self.preview_only = crate::toolkit::preview_form(ui, "print", 380.0, 560.0, self.preview_only, |ui, pane| match pane {
+                crate::toolkit::PreviewPane::Options => self.option_controls(ui),
+                crate::toolkit::PreviewPane::Preview(size) => self.preview_pane(ui, size),
+            });
             crate::toolkit::button_row(ui, |ui| {
                 if ui.add_enabled_ui(can_print, |ui| crate::toolkit::primary(ui, text::T::Continue.get())).inner.clicked() {
                     go = true;
@@ -103,7 +95,7 @@ impl Printing {
             o.current_view = false;
         }
         ui.add_enabled_ui(!o.current_view, |ui| {
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.radio_value(&mut o.page_set, PageSet::All, text::T::SetAll.get());
                 ui.radio_value(&mut o.page_set, PageSet::Odd, text::T::SetOdd.get());
                 ui.radio_value(&mut o.page_set, PageSet::Even, text::T::SetEven.get());
@@ -227,14 +219,14 @@ impl Printing {
         }
     }
 
-    fn preview_pane(&mut self, ui: &mut egui::Ui) {
-        const BOX: Vec2 = Vec2::new(260.0, 300.0);
+    fn preview_pane(&mut self, ui: &mut egui::Ui, size: Vec2) {
+        let paper = Vec2::new(size.x, (size.y - 100.0).clamp(60.0, 300.0));
         heading(ui, text::T::Preview);
-        let (rect, _) = ui.allocate_exact_size(BOX, Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(paper, Sense::hover());
         let painter = ui.painter_at(rect);
         let shown = self.preview.shown.as_ref();
         let (w, h) = shown.map_or((210.0, 297.0), |o| (o.size.0.max(1) as f32, o.size.1.max(1) as f32));
-        let k = (BOX.x / w).min(BOX.y / h);
+        let k = (paper.x / w).min(paper.y / h);
         let sheet = Rect::from_center_size(rect.center(), Vec2::new(w * k, h * k));
         painter.rect_filled(sheet.translate(Vec2::new(2.0, 3.0)), 2.0, Color32::from_black_alpha(40));
         painter.rect_filled(sheet, 0.0, Color32::WHITE);
@@ -417,5 +409,25 @@ fn order_name(o: Order) -> &'static str {
         Order::HorizontalReversed => text::T::OrderHorizontalReversed.get(),
         Order::Vertical => text::T::OrderVertical.get(),
         Order::VerticalReversed => text::T::OrderVerticalReversed.get(),
+    }
+}
+
+#[test]
+fn print_dialog_fits_after_resize() {
+    let ctx = egui::Context::default();
+    crate::ui::setup_style(&ctx);
+    crate::l10n::set_lang(crate::l10n::Lang::Hr);
+    let mut printing = Printing::new(std::sync::Arc::new(|| {}));
+    printing.open_dialog();
+    for (width, height, preview) in [(1200., 800., false), (560., 360., false), (560., 360., true), (800., 540., false)] {
+        let screen = Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(width, height));
+        printing.preview_only = preview;
+        for _ in 0..8 {
+            let raw = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let mut out = ctx.run_ui(raw, |ui| printing.options_dialog(ui.ctx()));
+            out.textures_delta.clear();
+        }
+        let rect = ctx.memory(|m| m.area_rect(Id::unique("pdfrust-print-dialog"))).unwrap();
+        assert!(screen.contains_rect(rect), "{rect:?} outside {screen:?}");
     }
 }

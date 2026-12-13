@@ -150,9 +150,7 @@ pub fn ui_zoom() -> f32 {
 pub fn settings_section(ui: &mut egui::Ui) {
     use crate::theme::{TEXT, TEXT_DIM};
     use egui::RichText;
-    ui.add_space(12.0);
-    ui.add(egui::Label::new(RichText::new(T::Section.get().to_uppercase()).font(crate::theme::semibold(10.5)).color(*TEXT_DIM)).selectable(false));
-    ui.add_space(3.0);
+    crate::settings::dialog::section(ui, T::Section.get());
     let mut p = prefs();
     let before = p;
     egui::Grid::new("settings-accessibility").num_columns(2).min_col_width(146.0).spacing([14.0, 9.0]).show(ui, |ui| {
@@ -165,7 +163,7 @@ pub fn settings_section(ui: &mut egui::Ui) {
         ui.end_row();
     });
     ui.add(egui::Label::new(RichText::new(T::UiScaleHint.get()).size(11.5).color(*TEXT_DIM)).selectable(false).wrap());
-    ui.checkbox(&mut p.offer_hc_pages, T::HcSetting.get());
+    crate::motion::switch(ui, &mut p.offer_hc_pages, T::HcSetting.get());
     if p != before {
         set_prefs(p);
     }

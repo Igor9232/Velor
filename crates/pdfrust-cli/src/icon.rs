@@ -1,14 +1,12 @@
 //! The application icon, drawn as vectors and rendered with Vello at every
 //! size Windows asks for (`pdfrust-cli gen-icon`).
 //!
-//! A dark rounded tile (the colours of the interface) with a white page, a
-//! folded corner and lines of text, and two orange chevrons over its lower
-//! right corner: a document that opens fast.
+//! Two curved pages meet in a V. The silhouette is the same at 16 and 512 px.
 
 use std::path::Path;
 
 use anyhow::Result;
-use pdfrust_core::kurbo::{Affine, BezPath, Cap, Join, Point, RoundedRect, Stroke};
+use pdfrust_core::kurbo::{Affine, BezPath, RoundedRect, Stroke};
 use pdfrust_core::peniko::{Color, Fill, Gradient};
 use pdfrust_core::vello::Scene;
 
@@ -21,64 +19,21 @@ fn rgb(hex: u32) -> Color {
     Color::from_rgb8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
-/// A closed polygon with its corners rounded by `radius` (per corner).
-fn rounded_polygon(points: &[(f64, f64)], radius: &[f64]) -> BezPath {
-    let n = points.len();
-    let p = |i: usize| Point::new(points[i % n].0, points[i % n].1);
-    let mut path = BezPath::new();
-    for i in 0..n {
-        let (prev, cur, next) = (p(i + n - 1), p(i), p(i + 1));
-        let r = radius[i];
-        let a = cur + (prev - cur).normalize() * r.min((prev - cur).hypot() * 0.5);
-        let b = cur + (next - cur).normalize() * r.min((next - cur).hypot() * 0.5);
-        if i == 0 {
-            path.move_to(a);
-        } else {
-            path.line_to(a);
-        }
-        path.quad_to(cur, b);
-    }
-    path.close_path();
-    path
-}
-
-/// The icon on a 256 x 256 grid.
+/// A bound pair of curved pages. The shared spine stays legible at 16 px.
 pub fn draw(scene: &mut Scene, t: Affine) {
-    // Tile.
-    let tile = RoundedRect::new(12.0, 12.0, 244.0, 244.0, 54.0);
-    let grad = Gradient::new_linear((0.0, 12.0), (0.0, 244.0)).with_stops([rgb(0x2E3F61), rgb(0x111827)]);
-    scene.fill(Fill::NonZero, t, &grad, None, &tile);
-    // A faint lighter rim at the top, for depth.
-    scene.stroke(&Stroke::new(3.0), t, Color::from_rgba8(255, 255, 255, 26), None, &RoundedRect::new(13.5, 13.5, 242.5, 242.5, 53.0));
-
-    // Page with a folded corner.
-    let page = rounded_polygon(
-        &[(68.0, 46.0), (146.0, 46.0), (186.0, 86.0), (186.0, 208.0), (68.0, 208.0)],
-        &[12.0, 6.0, 6.0, 12.0, 12.0],
-    );
-    scene.fill(Fill::NonZero, t, rgb(0xF5F7FB), None, &page);
-    let fold = rounded_polygon(&[(146.0, 46.0), (186.0, 86.0), (150.0, 86.0), (146.0, 82.0)], &[2.0, 2.0, 6.0, 4.0]);
-    scene.fill(Fill::NonZero, t, rgb(0xC5D0E2), None, &fold);
-
-    // Lines of text.
-    for (y, x1) in [(106.0, 166.0), (128.0, 156.0), (150.0, 128.0)] {
-        scene.fill(Fill::NonZero, t, rgb(0xA3B0C6), None, &RoundedRect::new(90.0, y, x1, y + 10.0, 5.0));
-    }
-
-    // Two chevrons over the lower right corner, cut out of the page by a
-    // wider stroke in the tile's colour.
-    let chevrons = {
-        let mut p = BezPath::new();
-        for x in [134.0, 168.0] {
-            p.move_to((x, 160.0));
-            p.line_to((x + 28.0, 186.0));
-            p.line_to((x, 212.0));
-        }
-        p
-    };
-    let round = |w: f64| Stroke::new(w).with_caps(Cap::Round).with_join(Join::Round);
-    scene.stroke(&round(34.0), t, rgb(0x172033), None, &chevrons);
-    scene.stroke(&round(18.0), t, rgb(0xFF6B35), None, &chevrons);
+    let face = RoundedRect::new(6., 6., 250., 250., 64.);
+    let ink = Gradient::new_linear((65., 6.), (202., 246.)).with_stops([rgb(0x163D44), rgb(0x0C252D), rgb(0x06161F)]);
+    scene.fill(Fill::NonZero, t, &ink, None, &face);
+    scene.stroke(&Stroke::new(2.), t, Color::from_rgba8(255, 255, 255, 40), None, &RoundedRect::new(7., 7., 249., 249., 63.));
+    let sheet = |path: &str| BezPath::from_svg(path).unwrap();
+    let light = Gradient::new_linear((88., 69.), (130., 205.)).with_stops([rgb(0xF5FFFA), rgb(0x99F7DD), rgb(0x32C5AD)]);
+    let recto = sheet("M32 68 Q29 61 38 62 C91 65 113 105 130 153 L147 190 L112 211 Q109 212 105 205 Z");
+    scene.fill(Fill::NonZero, t, &light, None, &recto);
+    let verso = sheet("M108 209 C151 132 108 69 218 40 Q228 38 224 47 L170 172 Q161 195 113 211 Q107 213 108 209Z");
+    let mint = Gradient::new_linear((202., 40.), (132., 211.)).with_stops([rgb(0xBDFFE9), rgb(0x43E6B9), rgb(0x08A995)]);
+    scene.fill(Fill::NonZero, t, &mint, None, &verso);
+    let fold = sheet("M109 210 Q123 160 185 123 L210 110 Q218 106 214 116 Q186 196 111 211Z");
+    scene.fill(Fill::NonZero, t, &Gradient::new_linear((205., 121.), (112., 212.)).with_stops([rgb(0xEDFFF8), rgb(0x53F5D6)]), None, &fold);
 }
 
 /// Render the icon at `size` pixels (straight-alpha RGBA8).

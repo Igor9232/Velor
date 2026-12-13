@@ -12,7 +12,7 @@ use crate::edit::{text, EditAction, Editor, PromptAnswer, Tool, UiState};
 use crate::edit::text::T;
 use crate::l10n::Text;
 use crate::theme::{
-    ACCENT, ACCENT_SOFT, CHROME_EDGE, DANGER, HOVER, POPUP_EDGE, PRESSED, RADIUS, SURFACE_BG, TEXT, TEXT_DIM, TEXT_DISABLED, TEXT_STRONG,
+    ACCENT, CHROME_EDGE, DANGER, HOVER, POPUP_EDGE, PRESSED, RADIUS, SURFACE_BG, TEXT_DIM, TEXT_STRONG,
 };
 use crate::ui::UiAction;
 
@@ -64,68 +64,41 @@ enum Glyph {
 /// Draw `g` into `rect` (a 16 x 16 grid) in `color`; `accent` is the
 /// current annotation colour (shown by the highlighter).
 fn paint_glyph(p: &egui::Painter, rect: Rect, g: Glyph, color: Color32, accent: Color32) {
-    let s = rect.width().min(rect.height()) / 16.0;
-    let o = rect.center() - Vec2::splat(8.0 * s);
-    let at = |x: f32, y: f32| Pos2::new(o.x + x * s, o.y + y * s);
-    let stroke = Stroke::new(1.4 * s.max(0.75), color);
-    let line = |pts: &[(f32, f32)]| p.line(pts.iter().map(|&(x, y)| at(x, y)).collect(), stroke);
-    let letter = |l: &str| p.text(at(8.0, 7.0), Align2::CENTER_CENTER, l, FontId::proportional(12.0 * s), color);
-    let _ = letter;
+    use crate::icons::{self, Icon};
     match g {
-        Glyph::Annotate => {
-            // A pen.
-            line(&[(3.0, 13.0), (4.0, 10.0), (11.5, 2.5), (13.5, 4.5), (6.0, 12.0), (3.0, 13.0)]);
-            line(&[(10.0, 4.0), (12.0, 6.0)]);
-        }
-        // The tools' icons (`annot_icons.rs`).
+        Glyph::Annotate => icons::paint(p, rect, Icon::Pen, color),
         Glyph::Tool(t) => crate::annot_icons::paint_tool(p, rect, t, color, accent),
-        Glyph::Delete => {
-            line(&[(2.5, 4.0), (13.5, 4.0)]);
-            line(&[(6.0, 4.0), (6.5, 2.0), (9.5, 2.0), (10.0, 4.0)]);
-            line(&[(4.0, 4.0), (5.0, 14.0), (11.0, 14.0), (12.0, 4.0)]);
-        }
+        Glyph::Delete => icons::paint(p, rect, Icon::Trash, color),
     }
 }
 
 /// A flat icon button in the style of the ribbon, with smooth hover/toggle animation.
 fn glyph_button(ui: &mut egui::Ui, g: Glyph, size: Vec2, selected: bool, tip: &str, accent: Color32) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    // Put the most used actions in words when there is room. Each label
+    // shares the glyph's hit area, shortcut, tooltip and pressed state.
+    let width = ui.ctx().content_rect().width();
+    let named = match g {
+        Glyph::Tool(Tool::Highlight | Tool::Note | Tool::Ink) => width >= 1030.0,
+        Glyph::Tool(Tool::Signature | Tool::Redact | Tool::Link) => width >= 1320.0,
+        _ => false,
+    };
+    let label = named.then(|| ui.painter().layout_no_wrap(tip.to_owned(), FontId::proportional(13.0), Color32::PLACEHOLDER));
+    let extra = label.as_ref().map_or(0.0, |g| g.size().x + 10.0);
+    let (rect, resp) = ui.allocate_exact_size(size + Vec2::new(extra, 0.0), Sense::click());
     let enabled = ui.is_enabled();
-    let hot = enabled && (resp.hovered() || resp.has_focus());
-    let hover = crate::motion::hover_t(ui, resp.id.with("gh"), hot);
-    let sel_t = crate::motion::toggle_t(ui, resp.id.with("gs"), selected && enabled);
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
-        let hc = crate::theme::is_high_contrast();
-        let bg = if !enabled {
-            Color32::TRANSPARENT
-        } else if resp.is_pointer_button_down_on() {
-            *PRESSED
-        } else if sel_t > 0.01 {
-            crate::motion::mix(HOVER.gamma_multiply(hover), *ACCENT_SOFT, sel_t)
-        } else {
-            HOVER.gamma_multiply(hover)
-        };
-        let stroke = if hc && selected {
-            Stroke::new(1.0, *ACCENT)
-        } else if hc && hot {
-            Stroke::new(1.0, *crate::theme::HOVER_EDGE)
-        } else {
-            Stroke::NONE
-        };
-        if bg.a() > 0 || stroke != Stroke::NONE {
-            p.rect(rect, CornerRadius::same(RADIUS), bg, stroke, StrokeKind::Inside);
+        let f = crate::motion::feedback(ui, &resp, rect, selected);
+        let color = f.ink;
+        let center = rect.left_center() + Vec2::new(size.x * 0.5, 0.0);
+        paint_glyph(p, Rect::from_center_size(center, Vec2::splat(20.0 * f.scale)), g, color, accent);
+        if let Some(label) = label {
+            p.galley(egui::pos2(rect.left() + size.x, center.y - label.size().y * 0.5), label, color);
         }
-        let color = if !enabled {
-            *TEXT_DISABLED
-        } else {
-            crate::motion::mix(crate::motion::mix(*TEXT, *TEXT_STRONG, hover), *ACCENT, sel_t)
-        };
-        paint_glyph(p, Rect::from_center_size(rect.center(), Vec2::splat(16.0)), g, color, accent);
     }
     // Named by its tooltip for screen readers; a tool that is on is pressed.
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, selected, tip));
-    resp.on_hover_text(tip)
+    resp.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 /// A thin gap between groups of the annotation ribbon.
@@ -228,7 +201,7 @@ pub fn annotate_ribbon(ui: &mut egui::Ui, ed: &mut Editor, actions: &mut Vec<UiA
         None => ed.props_of(ed.tool).color,
     };
     ui.spacing_mut().item_spacing.x = 2.0;
-    let size = Vec2::new(30.0, 28.0);
+    let size = Vec2::splat(32.0);
     tool_button(ui, ed, Tool::None, size, &mut act);
     bar_gap(ui);
     tool_button(ui, ed, Tool::Highlight, size, &mut act);
@@ -245,7 +218,7 @@ pub fn annotate_ribbon(ui: &mut egui::Ui, ed: &mut Editor, actions: &mut Vec<UiA
     group_button(ui, ed, crate::annot_tools::Group::Measure, &mut act);
     bar_gap(ui);
     for (i, c) in pdfrust_annot::COLORS.iter().enumerate() {
-        let (rect, resp) = ui.allocate_exact_size(Vec2::new(24.0, 28.0), Sense::click());
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(26.0, 30.0), Sense::click());
         let selected = current == *c;
         let hover = crate::motion::hover_t(ui, resp.id.with("sw"), resp.hovered());
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, COLOR_NAMES[i].get()));

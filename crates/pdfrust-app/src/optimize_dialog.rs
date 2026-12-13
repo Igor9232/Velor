@@ -309,18 +309,18 @@ impl OptimizeDialog {
                 close = self.report_ui(ui, &d, report.as_ref(), actions);
                 return;
             }
-            let max_h = (ui.ctx().content_rect().height() - 270.0).clamp(160.0, 600.0);
+            let max_h = toolkit::form_height(ui).min(630.0);
             toolkit::scroll(ui, "pdfrust-optimize-settings", max_h, |ui| {
                 if self.kind == Kind::Reduce {
                     self.audit_ui(ui);
                     ui.separator();
                     ui.add_enabled_ui(self.flow.idle(), |ui| self.settings_ui(ui));
                 }
+                if let Some(e) = &self.error {
+                    toolkit::error(ui, e);
+                }
+                self.flow.status_ui(ui);
             });
-            if let Some(e) = &self.error {
-                toolkit::error(ui, e);
-            }
-            self.flow.status_ui(ui);
             toolkit::button_row(ui, |ui| {
                 if !self.flow.buttons(ui, wake) {
                     if let Some(l) = self.flow.pending_label() {

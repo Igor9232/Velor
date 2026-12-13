@@ -25,12 +25,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use egui::{Align, Button, Color32, CornerRadius, Frame, Id, Layout, Margin, RichText, Sense, Stroke, Vec2};
+use egui::{Align, Button, CornerRadius, Frame, Id, Layout, Margin, RichText, Sense, Stroke, Vec2};
 
 use super::text::{self, fill};
 use super::{about, legal, Installed, Options, ShellExt, Status};
 use crate::l10n::{Lang, Text};
-use crate::theme::{ACCENT, ACCENT_FILL, ACCENT_SOFT, DANGER, FIELD_BG, FIELD_EDGE, GOOD, ON_ACCENT_FILL, TEXT, TEXT_DIM, TEXT_STRONG};
+use crate::theme::{ACCENT, ACCENT_SOFT, DANGER, GOOD, TEXT, TEXT_DIM, TEXT_STRONG};
 use crate::updater::CheckMode;
 
 /// Width of the dialogs' content.
@@ -39,7 +39,7 @@ const WIDTH: f32 = 460.0;
 const TEXT_WIDTH: f32 = 780.0;
 /// The height of the dialogs' buttons (that of `toolkit::primary`), so that
 /// buttons side by side line up.
-const BUTTON_H: f32 = 30.0;
+const BUTTON_H: f32 = 32.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Which {
@@ -548,13 +548,13 @@ impl Dialogs {
             para(ui, text::INSTALL_CLOSES.get());
         }
         ui.add_space(6.0);
-        ui.checkbox(&mut self.desktop, text::SETUP_DESKTOP.get());
+        crate::motion::switch(ui, &mut self.desktop, text::SETUP_DESKTOP.get());
         if self.shell_available {
-            ui.checkbox(&mut self.shell_extension, text::SETUP_SHELL_EXT.get()).on_hover_text(text::INSTALL_SHELL_EXT_NOTE.get());
+            crate::motion::switch(ui, &mut self.shell_extension, text::SETUP_SHELL_EXT.get()).on_hover_text(text::INSTALL_SHELL_EXT_NOTE.get());
             hint(ui, text::SETUP_SHELL_EXT_HINT.get());
         }
         if self.updates_offered {
-            ui.checkbox(&mut self.auto_updates, text::SETUP_UPDATES.get());
+            crate::motion::switch(ui, &mut self.auto_updates, text::SETUP_UPDATES.get());
             if let Some(host) = crate::updater::update_host() {
                 hint(ui, &fill(text::SETUP_UPDATES_HINT.get(), &[&host]));
             }
@@ -639,7 +639,11 @@ impl Dialogs {
     }
 
     fn about_body(&mut self, ui: &mut egui::Ui) -> Action {
-        title(ui, text::ABOUT_TITLE.get());
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(Vec2::splat(38.0), Sense::hover());
+            crate::motion::brand_mark(ui, r);
+            title(ui, text::ABOUT_TITLE.get());
+        });
         let gpu = about::gpu();
         let log = crate::startup::log_path();
         let mut rows: Vec<(&str, String)> = vec![
@@ -718,6 +722,9 @@ fn header(ui: &mut egui::Ui, t: &str, done: bool) {
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             if done {
                 check_badge(ui);
+            } else {
+                let (r, _) = ui.allocate_exact_size(Vec2::splat(32.0), Sense::hover());
+                crate::motion::brand_mark(ui, r);
             }
             ui.add(egui::Label::new(RichText::new(t).font(crate::theme::semibold(17.0)).color(TEXT_STRONG)).wrap().selectable(false));
         });
@@ -728,29 +735,11 @@ fn header(ui: &mut egui::Ui, t: &str, done: bool) {
 /// "Hrvatski | English": switches the interface language at once (this
 /// frame's later widgets and every one after) and saves it.
 fn language_picker(ui: &mut egui::Ui) {
-    let current = crate::l10n::lang();
-    let frame =
-        Frame::new().fill(*FIELD_BG).stroke(Stroke::new(1.0, *FIELD_EDGE)).corner_radius(CornerRadius::same(13)).inner_margin(Margin::same(2));
-    frame.show(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
-            for l in [Lang::Hr, Lang::En] {
-                let on = l == current;
-                let label = RichText::new(l.native_name()).size(12.5).color(if on { *ON_ACCENT_FILL } else { *TEXT });
-                let b = Button::new(label)
-                    .fill(if on { *ACCENT_FILL } else { Color32::TRANSPARENT })
-                    .stroke(Stroke::NONE)
-                    .corner_radius(CornerRadius::same(11))
-                    .min_size(Vec2::new(0.0, 22.0))
-                    .selected(on);
-                if ui.add(b).on_hover_text(text::LANGUAGE.get()).clicked() && !on {
-                    crate::settings::choose_language(Some(l));
-                    // The part drawn before the click: once more.
-                    ui.ctx().request_repaint();
-                }
-            }
-        });
-    });
+    let opts = [(Lang::En, Lang::En.native_name()), (Lang::Hr, Lang::Hr.native_name())];
+    if let Some(lang) = crate::motion::segmented_pill(ui, text::LANGUAGE.get(), crate::l10n::lang(), &opts) {
+        crate::settings::choose_language(Some(lang));
+        ui.ctx().request_repaint();
+    }
 }
 
 /// A round check mark before the title of the "installed" view.
@@ -763,9 +752,9 @@ fn check_badge(ui: &mut egui::Ui) {
     p.line_segment([c + Vec2::new(-1.3, 3.4), c + Vec2::new(4.8, -3.2)], s);
 }
 
-/// A small upper-case heading.
+/// Heading above the list of installation changes.
 fn section(ui: &mut egui::Ui, t: &str) {
-    ui.add(egui::Label::new(RichText::new(t.to_uppercase()).size(10.5).color(TEXT_DIM)).selectable(false));
+    ui.add(egui::Label::new(RichText::new(t).font(crate::theme::semibold(14.0)).color(TEXT_STRONG)).selectable(false));
 }
 
 /// One thing installing gives, after an accent check mark.
@@ -814,14 +803,7 @@ fn error(ui: &mut egui::Ui, t: &str) {
 /// text), marked as its default button for screen readers; styled like
 /// `toolkit::primary`, as tall as the buttons beside it.
 fn accent(ui: &mut egui::Ui, t: &str, width: f32) -> egui::Response {
-    let b = Button::new(RichText::new(t).font(crate::theme::semibold(13.0)).color(*ON_ACCENT_FILL))
-        .fill(*ACCENT_FILL)
-        .stroke(Stroke::NONE)
-        .corner_radius(CornerRadius::same(crate::theme::RADIUS))
-        .min_size(Vec2::new(width.max(72.0), BUTTON_H));
-    let r = ui.add(b);
-    crate::a11y::default_button(&r);
-    r
+    crate::toolkit::primary_width(ui, t, width.max(76.))
 }
 
 /// The row of buttons at the bottom right: an accent-coloured `primary`

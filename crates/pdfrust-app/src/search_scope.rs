@@ -399,7 +399,7 @@ pub fn bar_row(ui: &mut egui::Ui, text: &str, opts: SearchOptions, actions: &mut
     let sep = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), egui::Sense::hover()).0;
     ui.painter().rect_filled(sep, egui::CornerRadius::ZERO, *crate::theme::CHROME_EDGE);
     ui.add_space(4.0);
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
         ui.spacing_mut().interact_size.y = 26.0;
         ui.add(egui::Label::new(RichText::new(T::Scope.get()).size(12.0).color(*crate::theme::TEXT_DIM)).selectable(false));

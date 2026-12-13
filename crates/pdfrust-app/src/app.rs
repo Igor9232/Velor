@@ -547,7 +547,6 @@ fn file_name(p: &Path) -> String {
 impl App {
     pub fn new(args: Args, proxy: EventLoopProxy<AppEvent>) -> Self {
         let egui_ctx = egui::Context::default();
-        ui::setup_style(&egui_ctx);
         let epoch = Instant::now();
         let screenshot = args.screenshot.clone().map(|out| Screenshot {
             out,
@@ -592,6 +591,7 @@ impl App {
         // Screenshots show menus as they end up; Windows' "Animation
         // effects" off means no motion either.
         crate::ui::set_menu_motion(!automated && crate::theme::system_animations());
+        ui::setup_style(&egui_ctx);
         match args.dialog.as_deref() {
             Some("shortcuts") => ui.open_shortcuts(),
             Some("properties") => ui.open_properties(),

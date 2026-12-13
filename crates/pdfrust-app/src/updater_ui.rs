@@ -900,9 +900,7 @@ fn buttons(ui: &mut egui::Ui, primary: Option<(&str, Act)>, second: Option<(&str
 
 /// The "Updates" part of the settings dialog (stores its choice at once).
 pub fn settings_section(ui: &mut egui::Ui) {
-    ui.add_space(10.0);
-    ui.add(egui::Label::new(RichText::new(T::SectionUpdates.get().to_uppercase()).size(10.5).color(TEXT_DIM)).selectable(false));
-    ui.add_space(2.0);
+    crate::settings::dialog::section(ui, T::SectionUpdates.get());
     let hint = |ui: &mut egui::Ui, t: &str| {
         ui.add(egui::Label::new(RichText::new(t).size(11.5).color(TEXT_DIM)).selectable(false).wrap());
     };
@@ -921,7 +919,7 @@ pub fn settings_section(ui: &mut egui::Ui) {
     });
     if p.mode == CheckMode::Automatic {
         let mut b = p.auto_when_history_off;
-        if ui.checkbox(&mut b, T::AutoHistoryOff.get()).changed() {
+        if crate::motion::switch(ui, &mut b, T::AutoHistoryOff.get()).changed() {
             crate::settings::update(|s| s.updates.auto_when_history_off = b);
         }
     }

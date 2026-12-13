@@ -500,6 +500,7 @@ pub struct StampDialog {
     focused_slot: usize,
     bates_files: Vec<PathBuf>,
     preview: Preview,
+    preview_only: bool,
     /// When the settings last changed (the preview waits a moment).
     changed_at: f64,
     last_key: u64,
@@ -528,6 +529,7 @@ impl StampDialog {
             focused_slot: 4,
             bates_files: vec![doc.path.clone()],
             preview: Preview::None,
+            preview_only: false,
             changed_at: 0.0,
             last_key: 0,
             pick: None,
@@ -561,33 +563,32 @@ impl StampDialog {
         }
         self.poll(ctx, wake);
         let mut close = false;
-        // The fields beside the preview (260 wide, a separator apart),
-        // narrower in a narrow window.
-        let fields_w = (toolkit::dialog_width(ctx, 480.0 + 272.0) - 272.0).max(300.0);
-        let fields_h = (ctx.content_rect().height() - 260.0).clamp(180.0, 500.0);
-        let done_w = toolkit::dialog_width(ctx, 420.0);
         let r = egui::Modal::new(Id::unique("pdfrust-stamp-dialog")).frame(toolkit::dialog_frame(ctx)).show(ctx, |ui| {
+            ui.set_width(toolkit::dialog_width(ctx, if self.done.is_some() { 420.0 } else { 764.0 }));
             ui.spacing_mut().item_spacing.y = 6.0;
             toolkit::heading(ui, T::Title.get(), "");
             if let Some(d) = self.done.clone() {
-                ui.set_width(done_w);
                 close = toolkit::done_ui(ui, &d, actions);
                 return;
             }
-            ui.horizontal_top(|ui| {
-                ui.vertical(|ui| {
-                    ui.set_width(fields_w);
-                    ui.add_enabled_ui(self.flow.idle(), |ui| {
-                        toolkit::scroll(ui, "pdfrust-stamp-fields", fields_h, |ui| self.fields(ui, wake));
-                    });
+            let reviewing = !self.flow.idle() || self.flow.pending_label().is_some();
+            if self.form.kind == Kind::Remove || reviewing {
+                self.preview_only = false;
+                toolkit::scroll(ui, "stamp-review", toolkit::form_height(ui).min(540.0), |ui| {
+                    if !reviewing {
+                        self.fields(ui, wake);
+                    }
                     self.flow.status_ui(ui);
                 });
-                ui.separator();
-                ui.vertical(|ui| {
-                    ui.set_width(260.0);
-                    self.preview_ui(ui);
+            } else {
+                self.preview_only = toolkit::preview_form(ui, "stamp", 480.0, 540.0, self.preview_only, |ui, pane| match pane {
+                    toolkit::PreviewPane::Options => {
+                        self.fields(ui, wake);
+                        self.flow.status_ui(ui);
+                    }
+                    toolkit::PreviewPane::Preview(size) => self.preview_ui(ui, size),
                 });
-            });
+            }
             toolkit::button_row(ui, |ui| {
                 if !self.flow.buttons(ui, wake) {
                     if let Some(l) = self.flow.pending_label() {
@@ -649,7 +650,12 @@ impl StampDialog {
                 }
                 Poll::Done(Err(_)) | Poll::Lost => self.preview = Preview::Failed(*k),
             },
-            Preview::Ready(_, t) => t.poll(ctx),
+            Preview::Ready(_, t) => {
+                // Narrow windows can show the form without painting the
+                // preview. The thumbnail must still be requested and settled.
+                t.want(0);
+                t.poll(ctx);
+            }
             _ => {}
         }
         let shown = match &self.preview {
@@ -658,7 +664,7 @@ impl StampDialog {
         };
         let working = matches!(self.preview, Preview::Working(..));
         if self.form.kind != Kind::Remove && shown != Some(key) && !working {
-            if now - self.changed_at > 0.35 {
+            if shown.is_none() || now - self.changed_at > 0.35 {
                 self.start_preview(wake, key);
             } else {
                 ctx.request_repaint_after(std::time::Duration::from_millis(120));
@@ -766,26 +772,23 @@ impl StampDialog {
         }
     }
 
-    fn preview_ui(&mut self, ui: &mut egui::Ui) {
+    fn preview_ui(&mut self, ui: &mut egui::Ui, size: Vec2) {
         ui.add(egui::Label::new(RichText::new(T::Preview.fill(&[&(self.page + 1)])).color(*TEXT_DIM)).selectable(false));
-        let (rect, _) = ui.allocate_exact_size(Vec2::new(260.0, 340.0), egui::Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(size.x, (size.y - 30.0).clamp(40.0, 340.0)), egui::Sense::hover());
         let p = ui.painter();
         match &self.preview {
-            Preview::Ready(_, t) => {
-                t.want(0);
-                match t.get(0) {
-                    Some(tex) => {
-                        let [w, h] = tex.size();
-                        let s = (rect.width() / w as f32).min(rect.height() / h as f32);
-                        let r = Rect::from_center_size(rect.center(), Vec2::new(w as f32, h as f32) * s);
-                        p.image(tex.id(), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), egui::Color32::WHITE);
-                        p.rect_stroke(r, CornerRadius::ZERO, Stroke::new(1.0, *PAGE_EDGE), StrokeKind::Outside);
-                    }
-                    None => {
-                        p.rect_filled(rect.shrink(20.0), CornerRadius::ZERO, *PLACEHOLDER);
-                    }
+            Preview::Ready(_, t) => match t.get(0) {
+                Some(tex) => {
+                    let [w, h] = tex.size();
+                    let s = (rect.width() / w as f32).min(rect.height() / h as f32);
+                    let r = Rect::from_center_size(rect.center(), Vec2::new(w as f32, h as f32) * s);
+                    p.image(tex.id(), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), egui::Color32::WHITE);
+                    p.rect_stroke(r, CornerRadius::ZERO, Stroke::new(1.0, *PAGE_EDGE), StrokeKind::Outside);
                 }
-            }
+                None => {
+                    p.rect_filled(rect.shrink(20.0), CornerRadius::ZERO, *PLACEHOLDER);
+                }
+            },
             Preview::Failed(_) => {
                 p.text(rect.center(), egui::Align2::CENTER_CENTER, T::PreviewFailed.get(), egui::FontId::proportional(12.0), *TEXT_DIM);
             }
@@ -820,16 +823,22 @@ impl StampDialog {
             Kind::Watermark | Kind::Background => {
                 ui.horizontal(|ui| {
                     toolkit::label(ui, T::Source.get(), w);
-                    ui.radio_value(&mut f.src, Src::Text, T::SrcText.get());
-                    ui.radio_value(&mut f.src, Src::Image, T::SrcImage.get());
-                    ui.radio_value(&mut f.src, Src::Page, T::SrcPage.get());
-                    if f.kind == Kind::Background {
+                    // Colour is only a background source. Keep a valid selection
+                    // and show the text controls when returning to Watermark.
+                    if f.kind == Kind::Watermark {
+                        if f.src == Src::Color {
+                            f.src = Src::Text;
+                        }
+                        ui.radio_value(&mut f.src, Src::Text, T::SrcText.get());
+                    } else {
+                        if f.src == Src::Text {
+                            f.src = Src::Color;
+                        }
                         ui.radio_value(&mut f.src, Src::Color, T::SrcColor.get());
                     }
+                    ui.radio_value(&mut f.src, Src::Image, T::SrcImage.get());
+                    ui.radio_value(&mut f.src, Src::Page, T::SrcPage.get());
                 });
-                if f.kind == Kind::Background && f.src == Src::Text {
-                    f.src = Src::Color;
-                }
                 match f.src {
                     Src::Text => {
                         ui.horizontal(|ui| {
@@ -1036,6 +1045,7 @@ impl StampDialog {
     }
 
     fn start(&mut self, wake: &Wake, over: bool) {
+        self.preview_only = false;
         self.flow.error = None;
         let form = self.form.clone();
         let path = self.path.clone();
@@ -1170,6 +1180,89 @@ fn pages_ui(ui: &mut egui::Ui, f: &mut Form, w: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Click the painted labels instead of guessing coordinates. This also
+    /// catches a button drawn beyond the window or under a scroll clip.
+    fn label_center(output: &egui::FullOutput, label: &str) -> Pos2 {
+        output.shapes.iter().find_map(|s| {
+            let egui::Shape::Text(t) = &s.shape else { return None };
+            let rect = t.visual_bounding_rect();
+            (t.galley.text() == label && s.clip_rect.contains_rect(rect)).then(|| rect.center())
+        }).unwrap_or_else(|| panic!("missing visible label {label:?}"))
+    }
+
+    #[test]
+    fn watermark_preview_resize_and_apply() {
+        use egui::{Event, PointerButton, RawInput};
+        let path = toolkit::temp_file("watermark-ui", "pdf");
+        std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/text.pdf"), &path).unwrap();
+        let doc = DocCtx { path: path.clone(), count: 3, ..Default::default() };
+        let ctx = egui::Context::default();
+        crate::ui::setup_style(&ctx);
+        let wake: Wake = Arc::new(|| {});
+        let mut dialog = StampDialog::new(&doc, None);
+        let mut actions = Vec::new();
+        let mut frame = |size, events| {
+            let screen = Rect::from_min_size(Pos2::ZERO, size);
+            let raw = RawInput { screen_rect: Some(screen), events, ..Default::default() };
+            let mut out = ctx.run_ui(raw, |ui| {
+                dialog.show(ui.ctx(), &doc, &wake, &mut actions);
+            });
+            out.textures_delta.clear();
+            let ready = matches!(&dialog.preview, Preview::Ready(_, thumbs) if thumbs.get(0).is_some());
+            (out, ready, actions.contains(&UiAction::Reload))
+        };
+        let desktop = Vec2::new(2560.0, 1370.0);
+        let compact = Vec2::new(560.0, 360.0);
+        let click = |pos| [true, false].map(|pressed| {
+            let button = Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+            vec![Event::PointerMoved(pos), button]
+        });
+        for i in 0..80 {
+            let (out, _, _) = frame(desktop, vec![]);
+            if i > 5 {
+                label_center(&out, T::Title.get());
+                label_center(&out, T::Apply.get());
+                label_center(&out, toolkit::text::T::SaveAs.get());
+                label_center(&out, PT::Cancel.get());
+            }
+        }
+        for _ in 0..5 {
+            frame(compact, vec![]);
+        }
+        for label in [toolkit::text::T::Preview, toolkit::text::T::Options] {
+            let (out, _, _) = frame(compact, vec![]);
+            let pos = label_center(&out, label.get());
+            for events in click(pos) {
+                frame(compact, events);
+            }
+            if matches!(label, toolkit::text::T::Preview) {
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+                loop {
+                    let (out, ready, _) = frame(compact, vec![]);
+                    label_center(&out, &T::Preview.fill(&[&1]));
+                    if ready { break; }
+                    assert!(std::time::Instant::now() < deadline, "preview did not render");
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+            }
+        }
+        let (out, _, _) = frame(compact, vec![]);
+        label_center(&out, T::Watermark.get());
+        let pos = label_center(&out, T::Apply.get());
+        for events in click(pos) {
+            frame(compact, events);
+        }
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        while !frame(compact, vec![]).2 {
+            assert!(std::time::Instant::now() < deadline, "Apply did not finish");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let stamps = pdfrust_edit::find_stamps(&Doc::open(&path).unwrap());
+        assert!(stamps.iter().any(|s| s.kind == StampKind::Watermark));
+        crate::file_undo::forget(&path);
+        std::fs::remove_file(path).unwrap();
+    }
 
     #[test]
     fn the_form_makes_the_stamps() {
