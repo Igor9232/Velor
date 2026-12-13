@@ -21,6 +21,6 @@ png.workspace = true
 
 [dev-dependencies]
 # Test documents with forms and text (already used by pdfrust-cli).
-pdf-writer = "0.14"
+pdf-writer = "0.15"
 # Rendering annotations to pixels in tests (already used by pdfrust-cli).
 hayro.workspace = true

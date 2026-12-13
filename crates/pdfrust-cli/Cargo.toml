@@ -25,6 +25,6 @@ png.workspace = true
 pollster.workspace = true
 rayon.workspace = true
 # Test corpus generation only.
-pdf-writer = "0.14"
+pdf-writer = "0.15"
 ttf-parser = "0.25.1"
 miniz_oxide = "0.8.9"
