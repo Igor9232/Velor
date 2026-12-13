@@ -1,0 +1,19 @@
+{
+  "name": "velor-website-film",
+  "private": true,
+  "scripts": {
+    "render": "node render.mjs",
+    "check": "tsc --noEmit --jsx react-jsx --moduleResolution bundler --module esnext --target ES2022 --strict --skipLibCheck index.tsx"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.546",
+    "@remotion/fonts": "4.0.546",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.546"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "typescript": "5.9.3"
+  }
+}
