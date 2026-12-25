@@ -796,7 +796,7 @@ impl TrustDialog {
             ui.end_row();
         });
         if !self.tsa_url.trim().is_empty() && !tsa_url_ok(&self.tsa_url) {
-            ui.label(RichText::new(T::TsaBad.get()).color(*DANGER).size(11.5));
+            ui.label(RichText::new(T::TsaBad.get()).color(*DANGER).size(crate::theme::CAPTION));
         }
         hint(ui, T::TsaExplain.get());
         if let Some((bad, m)) = &self.message {
@@ -810,10 +810,10 @@ impl TrustDialog {
         hint(ui, T::LotlExplain.get());
         let signers = self.facts.as_ref().map(|f| f.lotl.clone()).unwrap_or_default();
         if signers.is_empty() {
-            ui.label(RichText::new(T::NoLotlSigners.get()).color(*WARN).size(11.5));
+            ui.label(RichText::new(T::NoLotlSigners.get()).color(*WARN).size(crate::theme::CAPTION));
         }
         for s in &signers {
-            ui.label(RichText::new(format!("• {s}")).color(TEXT_DIM).size(11.5));
+            ui.label(RichText::new(format!("• {s}")).color(TEXT_DIM).size(crate::theme::CAPTION));
         }
         ui.horizontal(|ui| {
             if ui.button(T::ImportLotl.get()).clicked() {
@@ -838,12 +838,12 @@ impl TrustDialog {
                 self.confirm_update = true;
             }
             if signers.is_empty() {
-                ui.label(RichText::new(T::UpdateNeedsSigners.get()).color(TEXT_DIM).size(11.5));
+                ui.label(RichText::new(T::UpdateNeedsSigners.get()).color(TEXT_DIM).size(crate::theme::CAPTION));
             } else if self.updating {
                 ui.spinner();
-                ui.label(RichText::new(T::Updating.get()).color(TEXT_DIM).size(11.5));
+                ui.label(RichText::new(T::Updating.get()).color(TEXT_DIM).size(crate::theme::CAPTION));
             } else {
-                ui.label(RichText::new(host).color(TEXT_DIM).size(11.5));
+                ui.label(RichText::new(host).color(TEXT_DIM).size(crate::theme::CAPTION));
             }
         });
         if crate::startup::history_off() {
@@ -851,26 +851,26 @@ impl TrustDialog {
         }
         match &self.status {
             _ if self.loading => {
-                ui.label(RichText::new(T::Loading.get()).color(TEXT_DIM).size(11.5));
+                ui.label(RichText::new(T::Loading.get()).color(TEXT_DIM).size(crate::theme::CAPTION));
             }
             Some(s) if !s.lists.is_empty() => {
                 for (territory, issued, verified) in &s.lists {
                     let when = issued.map(crate::signatures::date).unwrap_or_else(|| "?".into());
                     let how = if *verified { T::ListVerified.get() } else { T::ListPinned.get() };
                     let color = if *verified { *TEXT_DIM } else { *WARN };
-                    ui.label(RichText::new(format!("{} · {how}", T::ListLine.fill(&[territory, &when]))).color(color).size(11.5));
+                    ui.label(RichText::new(format!("{} · {how}", T::ListLine.fill(&[territory, &when]))).color(color).size(crate::theme::CAPTION));
                 }
                 if !s.problems.is_empty() {
-                    ui.label(RichText::new(T::ListProblems.get()).color(TEXT_DIM).size(11.5));
+                    ui.label(RichText::new(T::ListProblems.get()).color(TEXT_DIM).size(crate::theme::CAPTION));
                     for p in s.problems.iter().take(8) {
-                        ui.add(egui::Label::new(RichText::new(format!("• {p}")).color(TEXT_DIM).size(11.0)).wrap());
+                        ui.add(egui::Label::new(RichText::new(format!("• {p}")).color(TEXT_DIM).size(crate::theme::CAPTION)).wrap());
                     }
                 }
             }
             Some(s) => {
-                ui.label(RichText::new(T::NoLists.get()).color(TEXT_DIM).size(11.5));
+                ui.label(RichText::new(T::NoLists.get()).color(TEXT_DIM).size(crate::theme::CAPTION));
                 for p in s.problems.iter().take(4) {
-                    ui.add(egui::Label::new(RichText::new(format!("• {p}")).color(TEXT_DIM).size(11.0)).wrap());
+                    ui.add(egui::Label::new(RichText::new(format!("• {p}")).color(TEXT_DIM).size(crate::theme::CAPTION)).wrap());
                 }
             }
             None => {}
@@ -880,7 +880,7 @@ impl TrustDialog {
 
 fn section(ui: &mut egui::Ui, title: &str) {
     ui.add_space(10.0);
-    ui.add(egui::Label::new(RichText::new(title.to_uppercase()).size(10.5).color(TEXT_DIM)).selectable(false));
+    ui.add(egui::Label::new(RichText::new(title.to_uppercase()).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false));
     ui.add_space(2.0);
 }
 
@@ -889,7 +889,7 @@ fn label(ui: &mut egui::Ui, text: &str) {
 }
 
 fn hint(ui: &mut egui::Ui, text: &str) {
-    ui.add(egui::Label::new(RichText::new(text).size(11.5).color(TEXT_DIM)).selectable(false).wrap());
+    ui.add(egui::Label::new(RichText::new(text).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false).wrap());
 }
 
 #[cfg(test)]

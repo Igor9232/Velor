@@ -951,7 +951,7 @@ impl Palette {
                             .id(field_id)
                             .frame(Frame::NONE)
                             .hint_text(T::Hint.get())
-                            .font(FontId::proportional(17.0))
+                            .font(FontId::proportional(crate::theme::TITLE))
                             .margin(Margin::symmetric(2, 6))
                             .desired_width((width - 40.0).max(160.0)),
                     )
@@ -1010,10 +1010,10 @@ impl Palette {
             // and the number of commands, which a screen reader is told.
             ui.horizontal(|ui| {
                 let hint = if avail.doc { T::Keys.get() } else { T::NeedsDoc.get() };
-                ui.add(egui::Label::new(egui::RichText::new(hint).size(11.5).color(*TEXT_DIM)).selectable(false));
+                ui.add(egui::Label::new(egui::RichText::new(hint).size(crate::theme::CAPTION).color(*TEXT_DIM)).selectable(false));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let count = N::Commands.count(list.len() as u64, &[]);
-                    let r = ui.add(egui::Label::new(egui::RichText::new(&count).size(11.5).color(*TEXT_DIM)).selectable(false));
+                    let r = ui.add(egui::Label::new(egui::RichText::new(&count).size(crate::theme::CAPTION).color(*TEXT_DIM)).selectable(false));
                     if crate::a11y::on(&r) {
                         let shown = list.get(self.selected).map(|&i| format!("{}, {count}", COMMANDS[i].label())).unwrap_or(count);
                         crate::a11y::live(&r, &shown);
@@ -1066,11 +1066,11 @@ fn row(ui: &mut egui::Ui, c: &Command, selected: bool) -> egui::Response {
         let keys = if c.keys.is_empty() { 0.0 } else { crate::motion::paint_kbd(p, rect.right() - 10.0, mid, c.keys) };
         let right = if rect.width() > 435.0 {
             let at = egui::pos2(rect.right() - keys.max(100.0) - 25.0, mid);
-            p.text(at, Align2::RIGHT_CENTER, cat, FontId::proportional(12.0), *TEXT_DIM).left()
+            p.text(at, Align2::RIGHT_CENTER, cat, FontId::proportional(crate::theme::LABEL), *TEXT_DIM).left()
         } else {
             rect.right() - keys - 12.0
         };
-        let mut job = egui::text::LayoutJob::simple_singleline(label.to_owned(), crate::theme::semibold(13.5), f.ink);
+        let mut job = egui::text::LayoutJob::simple_singleline(label.to_owned(), crate::theme::semibold(crate::theme::BODY), f.ink);
         job.wrap = egui::text::TextWrapping::truncate_at_width((right - rect.left() - 56.0).max(10.0));
         let g = p.layout_job(job);
         p.galley(egui::pos2(rect.left() + 41.0, mid - g.size().y * 0.5), g, f.ink);

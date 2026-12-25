@@ -59,13 +59,22 @@ impl App {
         let mode = settings::theme_mode();
         let system = self.egui_ctx.system_theme().map(|t| t == egui::Theme::Light).or_else(theme::system_prefers_light);
         theme::apply(&self.egui_ctx, theme::resolve(mode, system), mode == ThemeMode::System);
+        self.tint_caption();
         self.ui_changed();
+    }
+
+    /// The title bar in the colour of the header.
+    pub(super) fn tint_caption(&self) {
+        if let Some(g) = &self.gfx {
+            theme::tint_caption(crate::sign_dialog::window_handle(&g.window));
+        }
     }
 
     /// Windows switched between light and dark apps.
     pub(super) fn system_theme_changed(&mut self, t: winit::window::Theme) {
         if settings::theme_mode() == ThemeMode::System {
             theme::apply(&self.egui_ctx, t == winit::window::Theme::Light, true);
+            self.tint_caption();
             self.ui_changed();
         }
     }

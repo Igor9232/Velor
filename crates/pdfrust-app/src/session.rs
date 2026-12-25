@@ -393,7 +393,7 @@ pub fn settings_section(ui: &mut egui::Ui) {
         ui.end_row();
     });
     if !history {
-        ui.add(egui::Label::new(egui::RichText::new(T::ReopenHint.get()).size(11.5).color(*crate::theme::TEXT_DIM)).selectable(false).wrap());
+        ui.add(egui::Label::new(egui::RichText::new(T::ReopenHint.get()).size(crate::theme::CAPTION).color(*crate::theme::TEXT_DIM)).selectable(false).wrap());
     }
 }
 

@@ -344,13 +344,13 @@ impl Workflow {
                         });
                     }
                     Some(FileState::Changed) if o.meta.has_base => {
-                        ui.label(egui::RichText::new(T::Changed.get()).size(11.5).color(*crate::theme::TEXT_DIM));
+                        ui.label(egui::RichText::new(T::Changed.get()).size(crate::theme::CAPTION).color(*crate::theme::TEXT_DIM));
                     }
                     Some(FileState::Missing) if o.meta.has_base => {
-                        ui.label(egui::RichText::new(T::Gone.get()).size(11.5).color(*crate::theme::TEXT_DIM));
+                        ui.label(egui::RichText::new(T::Gone.get()).size(crate::theme::CAPTION).color(*crate::theme::TEXT_DIM));
                     }
                     Some(FileState::Changed | FileState::Missing) => {
-                        ui.label(egui::RichText::new(T::Lost.get()).size(11.5).color(*crate::theme::DANGER));
+                        ui.label(egui::RichText::new(T::Lost.get()).size(crate::theme::CAPTION).color(*crate::theme::DANGER));
                     }
                     Some(FileState::Same) => {}
                 }
@@ -410,7 +410,7 @@ impl Workflow {
                         ui.label(T::Rendering.get());
                     });
                 } else if !s.status.is_empty() {
-                    ui.label(egui::RichText::new(&s.status).size(11.5).color(*crate::theme::TEXT_DIM));
+                    ui.label(egui::RichText::new(&s.status).size(crate::theme::CAPTION).color(*crate::theme::TEXT_DIM));
                 }
                 ui.horizontal(|ui| {
                     if ui.add_enabled(s.image.is_some() && s.job.is_none(), egui::Button::new(T::SavePng.get())).clicked() {

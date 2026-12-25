@@ -519,7 +519,7 @@ fn notice_card(ui: &mut egui::Ui, v: Version, body: &str, can_update: bool) -> N
                         act = NoticeAct::Dismiss;
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        let title = RichText::new(T::NoticeTitle.fill(&[&v])).font(crate::theme::semibold(15.0)).color(*TEXT_STRONG);
+                        let title = RichText::new(T::NoticeTitle.fill(&[&v])).font(crate::theme::semibold(crate::theme::SUBTITLE)).color(*TEXT_STRONG);
                         ui.add(egui::Label::new(title).truncate().selectable(false));
                     });
                 });
@@ -846,7 +846,7 @@ fn notes_link(ui: &mut egui::Ui, c: &Checked) -> Act {
 
 /// The dialog's title (also its name for screen readers).
 fn title(ui: &mut egui::Ui, t: &str) {
-    ui.add(egui::Label::new(RichText::new(t).font(crate::theme::semibold(16.5)).color(*TEXT_STRONG)).selectable(false));
+    ui.add(egui::Label::new(RichText::new(t).font(crate::theme::semibold(crate::theme::TITLE)).color(*TEXT_STRONG)).selectable(false));
     crate::a11y::dialog_title(ui, t);
     ui.add_space(8.0);
 }
@@ -902,7 +902,7 @@ fn buttons(ui: &mut egui::Ui, primary: Option<(&str, Act)>, second: Option<(&str
 pub fn settings_section(ui: &mut egui::Ui) {
     crate::settings::dialog::section(ui, T::SectionUpdates.get());
     let hint = |ui: &mut egui::Ui, t: &str| {
-        ui.add(egui::Label::new(RichText::new(t).size(11.5).color(TEXT_DIM)).selectable(false).wrap());
+        ui.add(egui::Label::new(RichText::new(t).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false).wrap());
     };
     if !updater::configured() {
         hint(ui, T::NotConfigured.get());

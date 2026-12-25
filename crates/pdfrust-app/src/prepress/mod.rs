@@ -1977,7 +1977,7 @@ impl Prepress {
         let left = egui::Rect::from_min_max(egui::pos2(area.left(), area.top() + r), egui::pos2(area.left() + r, area.bottom()));
         let corner = egui::Rect::from_min_size(area.min, Vec2::splat(r));
         let per_pt = self.unit.per_pt();
-        let font = egui::FontId::proportional(9.0);
+        let font = egui::FontId::proportional(crate::theme::CAPTION);
         let bg = *POPUP_BG;
         for (rect, along_x) in [(top, true), (left, false)] {
             let map = if along_x { rv.x } else { rv.y };
@@ -2161,7 +2161,7 @@ impl Prepress {
 
     fn heading(ui: &mut egui::Ui, text: &str) {
         ui.add_space(6.0);
-        ui.add(egui::Label::new(RichText::new(text.to_uppercase()).size(10.5).color(TEXT_DIM)).selectable(false));
+        ui.add(egui::Label::new(RichText::new(text.to_uppercase()).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false));
     }
 
     fn boxes_section(&mut self, ui: &mut egui::Ui) {
@@ -2192,12 +2192,12 @@ impl Prepress {
             if let Some(n) = note {
                 ui.horizontal(|ui| {
                     ui.add_space(42.0);
-                    ui.add(egui::Label::new(RichText::new(n).size(11.0).color(TEXT_DIM)).selectable(false));
+                    ui.add(egui::Label::new(RichText::new(n).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false));
                 });
             }
         }
         if b.user_unit != 1.0 {
-            ui.add(egui::Label::new(RichText::new(T::UserUnit.fill(&[&decimal(b.user_unit.to_string())])).size(11.0).color(TEXT_DIM)).selectable(false));
+            ui.add(egui::Label::new(RichText::new(T::UserUnit.fill(&[&decimal(b.user_unit.to_string())])).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false));
         }
     }
 
@@ -2233,13 +2233,13 @@ impl Prepress {
                 SnapLabel::Guide => T::SGuide.get().to_owned(),
                 SnapLabel::Boxes => T::Snap.get().to_owned(),
             };
-            ui.add(egui::Label::new(RichText::new(t).size(11.0).color(TEXT_DIM)).selectable(false));
+            ui.add(egui::Label::new(RichText::new(t).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false));
         }
         // The drawing's own scale, where a viewport of the page sets one.
         if let Some(c) = self.measure_ctx.as_ref().map(|c| &c.1).filter(|c| c.calibrated()) {
             let scale = if c.measure.ratio.trim().is_empty() { c.viewport.as_ref().and_then(|v| v.name.clone()).unwrap_or_default() } else { c.measure.ratio.clone() };
             Frame::new().fill(ACCENT.gamma_multiply(0.18)).corner_radius(CornerRadius::same(4)).inner_margin(Margin::symmetric(6, 2)).show(ui, |ui| {
-                ui.add(egui::Label::new(RichText::new(T::Calibrated.fill(&[&scale])).size(11.0).color(*TEXT)).selectable(false));
+                ui.add(egui::Label::new(RichText::new(T::Calibrated.fill(&[&scale])).size(crate::theme::CAPTION).color(*TEXT)).selectable(false));
             });
         }
         if let Some(path) = self.path.clone() {
@@ -2278,7 +2278,7 @@ impl Prepress {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             ui.add(
                                 egui::Label::new(
-                                    RichText::new(T::PtIn.fill(&[&crate::l10n::num(u.pt, 2), &crate::l10n::num(u.inch, 3)])).size(11.0).color(TEXT_DIM),
+                                    RichText::new(T::PtIn.fill(&[&crate::l10n::num(u.pt, 2), &crate::l10n::num(u.inch, 3)])).size(crate::theme::CAPTION).color(TEXT_DIM),
                                 )
                                 .selectable(false),
                             );
@@ -2327,7 +2327,7 @@ impl Prepress {
                 let label = match p.process.and_then(|k| PROCESS_TEXTS.get(k)) { Some(t) => t.get().to_owned(), None => format!("{}  ({})", p.name, T::ProcessSpot.get()) };
                 ui.checkbox(&mut self.shown[i], label);
                 if self.plates_oog.get(i).copied().unwrap_or(false) {
-                    ui.add(egui::Label::new(RichText::new(T::SpotOog.get()).size(11.0).color(WARN)).selectable(false));
+                    ui.add(egui::Label::new(RichText::new(T::SpotOog.get()).size(crate::theme::CAPTION).color(WARN)).selectable(false));
                 }
                 if let Some(v) = readout.as_ref().and_then(|r| r.get(i)) {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -2361,7 +2361,7 @@ impl Prepress {
             });
         }
         for line in max_tac_lines(&self.views, self.readout.as_ref().map(|r| r.0)) {
-            ui.add(egui::Label::new(RichText::new(line).size(11.0).color(TEXT_DIM)).selectable(false));
+            ui.add(egui::Label::new(RichText::new(line).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false));
         }
         let mut retry = false;
         if let Some((_, _, _, why)) = &self.failed {
@@ -2392,9 +2392,9 @@ impl Prepress {
         .collect();
         if !notes.is_empty() {
             ui.add_space(4.0);
-            ui.add(egui::Label::new(RichText::new(T::Approx.get()).size(11.0).color(TEXT_DIM)).selectable(false));
+            ui.add(egui::Label::new(RichText::new(T::Approx.get()).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false));
             for t in notes {
-                ui.add(egui::Label::new(RichText::new(format!("· {t}")).size(11.0).color(TEXT_DIM)).wrap());
+                ui.add(egui::Label::new(RichText::new(format!("· {t}")).size(crate::theme::CAPTION).color(TEXT_DIM)).wrap());
             }
         }
     }
@@ -2409,7 +2409,7 @@ impl Prepress {
         let r = egui::Modal::new(Id::unique("pdfrust-print-info")).frame(frame).show(ctx, |ui| {
             ui.set_width(width);
             ui.spacing_mut().item_spacing.y = 6.0;
-            ui.add(egui::Label::new(RichText::new(T::ITitle.get()).font(crate::theme::semibold(16.5)).color(*crate::theme::TEXT_STRONG)).selectable(false));
+            ui.add(egui::Label::new(RichText::new(T::ITitle.get()).font(crate::theme::semibold(crate::theme::TITLE)).color(*crate::theme::TEXT_STRONG)).selectable(false));
             crate::a11y::dialog_title(ui, T::ITitle.get());
             ui.add_space(4.0);
             match &info {
@@ -2452,7 +2452,7 @@ fn value_row(ui: &mut egui::Ui, label: &str, value: &str) {
 }
 
 fn small(ui: &mut egui::Ui, s: &str, c: Color32) {
-    ui.add(egui::Label::new(RichText::new(s).size(11.0).color(c)).wrap());
+    ui.add(egui::Label::new(RichText::new(s).size(crate::theme::CAPTION).color(c)).wrap());
 }
 
 fn snap_text(k: SnapKind) -> String {
@@ -2544,7 +2544,7 @@ impl Prepress {
                 }
                 if !recent.is_empty() {
                     ui.separator();
-                    ui.add(egui::Label::new(RichText::new(T::SimRecent.get()).size(10.5).color(TEXT_DIM)).selectable(false));
+                    ui.add(egui::Label::new(RichText::new(T::SimRecent.get()).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false));
                     for p in &recent {
                         let s = Source::File(p.clone());
                         if ui.selectable_label(current == s, label(&s)).on_hover_text(p.display().to_string()).clicked() {
@@ -2555,7 +2555,7 @@ impl Prepress {
                 let system: Vec<PathBuf> = self.proof.system_profiles().iter().filter(|p| !recent.contains(p)).cloned().collect();
                 if !system.is_empty() {
                     ui.separator();
-                    ui.add(egui::Label::new(RichText::new(T::SimSuggested.get()).size(10.5).color(TEXT_DIM)).selectable(false));
+                    ui.add(egui::Label::new(RichText::new(T::SimSuggested.get()).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false));
                     for p in system {
                         let s = Source::File(p.clone());
                         if ui.selectable_label(current == s, label(&s)).on_hover_text(p.display().to_string()).clicked() {
@@ -2629,7 +2629,7 @@ impl Prepress {
             }
         }
         ui.horizontal(|ui| {
-            ui.add(egui::Label::new(RichText::new(T::Points.fill(&[&path.points.len()])).size(11.0).color(TEXT_DIM)).selectable(false));
+            ui.add(egui::Label::new(RichText::new(T::Points.fill(&[&path.points.len()])).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false));
             if !path.done {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui.add_enabled(path.can_finish(), egui::Button::new(T::Finish.get())).clicked() {
@@ -2678,8 +2678,8 @@ impl Prepress {
                     if on {
                         egui::Grid::new(("prepress-inspect-rows", i)).num_columns(2).spacing([10.0, 3.0]).show(ui, |ui| {
                             for r in inspect::rows(o, LOW_PPI) {
-                                ui.add(egui::Label::new(RichText::new(r.key).size(11.0).color(TEXT_DIM)).selectable(false));
-                                ui.add(egui::Label::new(RichText::new(r.value).size(11.0).color(if r.warn { *WARN } else { *TEXT })).wrap());
+                                ui.add(egui::Label::new(RichText::new(r.key).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false));
+                                ui.add(egui::Label::new(RichText::new(r.value).size(crate::theme::CAPTION).color(if r.warn { *WARN } else { *TEXT })).wrap());
                                 ui.end_row();
                             }
                         });
@@ -2837,7 +2837,7 @@ impl Prepress {
                 for &i in g.findings.iter().take(200) {
                     let f = &r.findings[i];
                     let at = f.page.map_or_else(|| T::PfDocument.get().to_owned(), |p| T::PfPage.fill(&[&(p + 1)]));
-                    let text = RichText::new(format!("{at} · {}", f.message)).size(11.0).color(*TEXT);
+                    let text = RichText::new(format!("{at} · {}", f.message)).size(crate::theme::CAPTION).color(*TEXT);
                     let go = shown && f.page.is_some();
                     let on = go && self.pf_highlight.is_some_and(|(p, b)| Some(p) == f.page && Some(b) == f.bbox);
                     let resp = ui.add_enabled(go, egui::Button::selectable(on, text).wrap());
@@ -2881,7 +2881,7 @@ impl Prepress {
 
     fn fixups_section(&mut self, ui: &mut egui::Ui, actions: &mut Vec<crate::ui::UiAction>) {
         ui.add_space(4.0);
-        let resp = egui::CollapsingHeader::new(RichText::new(T::FxHeading.get().to_uppercase()).size(10.5).color(*TEXT_DIM))
+        let resp = egui::CollapsingHeader::new(RichText::new(T::FxHeading.get().to_uppercase()).size(crate::theme::CAPTION).color(*TEXT_DIM))
             .id_salt("prepress-fixups")
             .default_open(self.fix.open)
             .show(ui, |ui| self.fixups_body(ui, actions));
@@ -3050,7 +3050,7 @@ fn kv(ui: &mut egui::Ui, k: &str, v: String) {
 
 fn section(ui: &mut egui::Ui, title: &str) {
     ui.add_space(8.0);
-    ui.add(egui::Label::new(RichText::new(title.to_uppercase()).size(10.5).color(TEXT_DIM)).selectable(false));
+    ui.add(egui::Label::new(RichText::new(title.to_uppercase()).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false));
 }
 
 /// The bleed in words: one number, the four sides, or "none".
@@ -3080,7 +3080,7 @@ fn geometry_summary(ui: &mut egui::Ui, g: &pdfrust_scene::prepress::Geometry) {
     row(ui, T::FinalSize.get(), size, *TEXT);
     row(ui, T::Bleed.get(), bleed_text(g), if g.lacks_bleed() { *DANGER } else { *TEXT });
     let note = |ui: &mut egui::Ui, t: &str, c: egui::Color32| {
-        ui.add(egui::Label::new(RichText::new(t).size(11.0).color(c)).wrap());
+        ui.add(egui::Label::new(RichText::new(t).size(crate::theme::CAPTION).color(c)).wrap());
     };
     if g.lacks_bleed() {
         note(ui, T::NoBleedHint.get(), *WARN);
@@ -3175,7 +3175,7 @@ fn info_body(ui: &mut egui::Ui, info: &PrintInfo) -> bool {
             Some(p) => format!("{}: {} ({}, ICC {})", T::IProfile.get(), p.description.clone().unwrap_or_default(), p.color_space, p.version),
             None => T::INoProfile.get().to_owned(),
         };
-        ui.add(egui::Label::new(RichText::new(p).size(11.5).color(TEXT_DIM)).wrap());
+        ui.add(egui::Label::new(RichText::new(p).size(crate::theme::CAPTION).color(TEXT_DIM)).wrap());
     }
     section(ui, T::IFonts.get());
     let fs = T::IFontsSummary.fill(&[&info.fonts.len(), &info.unembedded_fonts()]);

@@ -260,7 +260,7 @@ pub fn show(t: &mut ContentTool, ctx: &egui::Context, cx: Option<&ContentCtx<'_>
     }
     if let Some(msg) = t.blocked.clone() {
         let r = crate::redact_ui::modal(ctx, "pdfrust-content-blocked", 380.0, |ui| {
-            ui.add(egui::Label::new(RichText::new(T::SaveFirstTitle.get()).size(16.0).color(TEXT)).wrap());
+            ui.add(egui::Label::new(RichText::new(T::SaveFirstTitle.get()).size(crate::theme::SUBTITLE).color(TEXT)).wrap());
             ui.add(egui::Label::new(RichText::new(&msg).color(TEXT_DIM)).wrap());
             ui.add_space(6.0);
             crate::toolkit::button_row(ui, |ui| crate::toolkit::primary(ui, T::Ok.get()).clicked())
@@ -338,7 +338,7 @@ pub fn show(t: &mut ContentTool, ctx: &egui::Context, cx: Option<&ContentCtx<'_>
     strip(t, ctx, cx, actions);
     if t.hint {
         let r = crate::redact_ui::modal(ctx, "pdfrust-content-hint", 420.0, |ui| {
-            ui.add(egui::Label::new(RichText::new(T::HintTitle.get()).size(16.0).color(TEXT)).wrap());
+            ui.add(egui::Label::new(RichText::new(T::HintTitle.get()).size(crate::theme::SUBTITLE).color(TEXT)).wrap());
             ui.add(egui::Label::new(RichText::new(T::HintBody.get()).color(TEXT_DIM)).wrap());
             crate::toolkit::button_row(ui, |ui| crate::toolkit::primary(ui, T::HintOk.get()).clicked())
         });
@@ -349,7 +349,7 @@ pub fn show(t: &mut ContentTool, ctx: &egui::Context, cx: Option<&ContentCtx<'_>
     if t.confirm_cancel {
         let n = t.edits.len();
         let r = crate::redact_ui::modal(ctx, "pdfrust-content-discard", 380.0, |ui| {
-            ui.add(egui::Label::new(RichText::new(T::DiscardTitle.get()).size(16.0).color(TEXT)).wrap());
+            ui.add(egui::Label::new(RichText::new(T::DiscardTitle.get()).size(crate::theme::SUBTITLE).color(TEXT)).wrap());
             ui.add(egui::Label::new(RichText::new(T::DiscardBody.fill(&[&n])).color(TEXT_DIM)).wrap());
             crate::toolkit::button_row(ui, |ui| {
                 let discard = crate::redact_ui::primary(ui, crate::toolkit::text::T::Discard.get(), true, true);
@@ -568,7 +568,7 @@ fn overlay(t: &mut ContentTool, ctx: &egui::Context, cx: &ContentCtx<'_>, map: &
             }
             if e.image {
                 p.add(Shape::convex_polygon(eq.to_vec(), Color32::from_gray(225), Stroke::new(1.0, *TEXT_DIM)));
-                p.text(Rect::from_points(&eq).center(), Align2::CENTER_CENTER, T::NewImage.get(), FontId::proportional(11.0), *TEXT_DIM);
+                p.text(Rect::from_points(&eq).center(), Align2::CENTER_CENTER, T::NewImage.get(), FontId::proportional(crate::theme::CAPTION), *TEXT_DIM);
             }
             if e.transform.is_some() {
                 for s in Shape::dashed_line(&[q[0], q[1], q[2], q[3], q[0]], Stroke::new(1.0, ACCENT.linear_multiply(0.5)), 4.0, 3.0) {
@@ -579,7 +579,7 @@ fn overlay(t: &mut ContentTool, ctx: &egui::Context, cx: &ContentCtx<'_>, map: &
             if e.order != 0 {
                 let r = Rect::from_points(&eq);
                 let badge = if e.order > 0 { "\u{2191}" } else { "\u{2193}" };
-                p.text(r.right_top() + Vec2::new(-4.0, 2.0), Align2::RIGHT_TOP, badge, FontId::proportional(13.0), *ACCENT);
+                p.text(r.right_top() + Vec2::new(-4.0, 2.0), Align2::RIGHT_TOP, badge, FontId::proportional(crate::theme::BODY), *ACCENT);
             }
         }
         // Added text and images.
@@ -589,14 +589,14 @@ fn overlay(t: &mut ContentTool, ctx: &egui::Context, cx: &ContentCtx<'_>, map: &
                     let pos = map.screen(*at);
                     let px = (*size * map.zoom) as f32;
                     for (i, line) in text.lines().enumerate() {
-                        p.text(pos + Vec2::new(0.0, i as f32 * px * 1.2), Align2::LEFT_BOTTOM, line, FontId::proportional(px.max(4.0)), rgb(*color));
+                        p.text(pos + Vec2::new(0.0, i as f32 * px * 1.2), Align2::LEFT_BOTTOM, line, crate::theme::page_font(px.max(4.0)), rgb(*color));
                     }
                 }
                 Edit::AddImage { rect, .. } => {
                     let r = Rect::from_two_pos(map.screen([rect[0], rect[1]]), map.screen([rect[2], rect[3]]));
                     p.rect(r, CornerRadius::ZERO, Color32::from_gray(225), Stroke::new(1.0, *ACCENT), StrokeKind::Inside);
                     let name = t.added_names.iter().find(|(e, _)| *e == k).map_or(T::NewImage.get().to_owned(), |x| x.1.clone());
-                    p.text(r.center(), Align2::CENTER_CENTER, name, FontId::proportional(11.0), *TEXT_DIM);
+                    p.text(r.center(), Align2::CENTER_CENTER, name, FontId::proportional(crate::theme::CAPTION), *TEXT_DIM);
                 }
                 _ => {}
             }
@@ -788,11 +788,11 @@ fn draw_text(
     let angle = (end.y - start.y).atan2(end.x - start.x);
     let px = (ti.em * map.zoom) as f32;
     let family = if ti.base_font.to_ascii_lowercase().contains("times") || ti.base_font.to_ascii_lowercase().contains("serif") {
-        FontId::proportional(px.max(4.0))
+        crate::theme::page_font(px.max(4.0))
     } else if ti.base_font.to_ascii_lowercase().contains("courier") || ti.base_font.to_ascii_lowercase().contains("mono") {
         FontId::monospace(px.max(4.0))
     } else {
-        FontId::proportional(px.max(4.0))
+        crate::theme::page_font(px.max(4.0))
     };
     let colour = rgb(colour.unwrap_or([0.0; 3]));
     let lines: Vec<String> = if para {
@@ -862,7 +862,7 @@ fn editor(t: &mut ContentTool, ctx: &egui::Context, map: Option<&Map>) {
     let r = egui::Area::new(Id::unique("pdfrust-content-editor")).order(Order::Foreground).fixed_pos(anchor).show(ctx, |ui| {
         crate::editui::popup_frame(ctx).show(ui, |ui| {
             ui.set_max_width(460.0);
-            let font = FontId::proportional(px.clamp(10.0, 40.0));
+            let font = crate::theme::page_font(px.clamp(10.0, 40.0));
             let multi = ed.as_paragraph || new;
             let te = if multi { TextEdit::multiline(&mut ed.text).desired_rows(3) } else { TextEdit::singleline(&mut ed.text) };
             let resp = ui.add(te.font(font).desired_width(px.max(12.0) * 18.0).text_color(rgb(if new { colour } else { [0.0; 3] })));
@@ -910,21 +910,21 @@ fn editor(t: &mut ContentTool, ctx: &egui::Context, map: Option<&Map>) {
                 _ if new => {}
                 (Some(Ok(p)), Some(k)) if *k == key => {
                     if let Some(f) = &p.substitute {
-                        ui.add(egui::Label::new(RichText::new(T::WillSubstitute.fill(&[f])).color(*WARN).size(12.0)).wrap());
+                        ui.add(egui::Label::new(RichText::new(T::WillSubstitute.fill(&[f])).color(*WARN).size(crate::theme::LABEL)).wrap());
                     }
                     if p.overflow {
-                        ui.add(egui::Label::new(RichText::new(T::WillOverflow.get()).color(*WARN).size(12.0)).wrap());
+                        ui.add(egui::Label::new(RichText::new(T::WillOverflow.get()).color(*WARN).size(crate::theme::LABEL)).wrap());
                     }
                 }
                 (Some(Err(e)), Some(k)) if *k == key => {
-                    ui.add(egui::Label::new(RichText::new(e).color(*DANGER).size(12.0)).wrap());
+                    ui.add(egui::Label::new(RichText::new(e).color(*DANGER).size(crate::theme::LABEL)).wrap());
                 }
                 _ if ed.plan_task.is_some() => {
-                    ui.add(egui::Label::new(RichText::new(T::Planning.get()).color(TEXT_DIM).size(12.0)));
+                    ui.add(egui::Label::new(RichText::new(T::Planning.get()).color(TEXT_DIM).size(crate::theme::LABEL)));
                 }
                 _ => {}
             }
-            ui.add(egui::Label::new(RichText::new(T::EditorHint.get()).color(TEXT_DIM).size(11.0)));
+            ui.add(egui::Label::new(RichText::new(T::EditorHint.get()).color(TEXT_DIM).size(crate::theme::CAPTION)));
         });
     });
     ed.rect = Some(r.response.rect);
@@ -954,7 +954,7 @@ fn strip(t: &mut ContentTool, ctx: &egui::Context, cx: &ContentCtx<'_>, actions:
             use crate::icons::Icon;
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 3.0;
-                ui.add(egui::Label::new(RichText::new(T::Title.get()).font(crate::theme::semibold(12.5)).color(*crate::theme::TEXT_STRONG)).selectable(false));
+                ui.add(egui::Label::new(RichText::new(T::Title.get()).font(crate::theme::semibold(crate::theme::LABEL)).color(*crate::theme::TEXT_STRONG)).selectable(false));
                 gap(ui);
                 let on = t.modify && !busy && t.listing.as_ref().is_some_and(|c| !c.unreadable);
                 if icon_button(ui, Icon::SelectCursor, T::TipSelect.get(), t.mode == Mode::Select, on) {
@@ -1061,7 +1061,7 @@ fn strip(t: &mut ContentTool, ctx: &egui::Context, cx: &ContentCtx<'_>, actions:
                 if ui
                     .add_enabled(
                         can_apply,
-                        Button::new(RichText::new(T::Apply.get()).font(crate::theme::semibold(12.5)).color(*crate::theme::ON_ACCENT_FILL))
+                        Button::new(RichText::new(T::Apply.get()).font(crate::theme::semibold(crate::theme::LABEL)).color(*crate::theme::ON_ACCENT_FILL))
                             .fill(*crate::theme::ACCENT_FILL)
                             .stroke(Stroke::NONE)
                             .min_size(Vec2::new(64.0, 28.0)),
@@ -1105,10 +1105,10 @@ fn strip(t: &mut ContentTool, ctx: &egui::Context, cx: &ContentCtx<'_>, actions:
                 None
             };
             if let Some((s, c)) = status {
-                ui.add(egui::Label::new(RichText::new(s).color(c).size(12.0)).wrap());
+                ui.add(egui::Label::new(RichText::new(s).color(c).size(crate::theme::LABEL)).wrap());
             }
             for n in t.notes.iter().take(3) {
-                ui.add(egui::Label::new(RichText::new(note_text(n)).color(*WARN).size(12.0)).wrap());
+                ui.add(egui::Label::new(RichText::new(note_text(n)).color(*WARN).size(crate::theme::LABEL)).wrap());
             }
             // Writing: the flow's notices, progress and the report.
             if busy || t.flow.error.is_some() {

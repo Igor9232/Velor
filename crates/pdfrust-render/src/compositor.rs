@@ -38,11 +38,11 @@ fn fs_main(in: VOut) -> @location(0) vec4<f32> {
     // Tiles hold gamma-encoded sRGB and the target is a non-sRGB format.
     // When a display ICC 3D LUT is active (`imm.size.z > 1.0`), map sRGB to
     // the monitor's colour space via hardware trilinear interpolation.
-    var rgb = textureSample(tex, samp, in.uv).rgb;
+    var rgb = resample(in.uv);
     let n = imm.size.z;
     if (n > 1.0) {
         let coord = clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * ((n - 1.0) / n) + vec3<f32>(0.5 / n);
-        rgb = textureSample(lut_tex, samp, coord).rgb;
+        rgb = textureSampleLevel(lut_tex, samp, coord, 0.0).rgb;
     }
     return vec4<f32>(rgb, 1.0);
 }
@@ -74,13 +74,68 @@ fn vs_main(@builtin(vertex_index) vi: u32,
 
 @fragment
 fn fs_main(in: VOut) -> @location(0) vec4<f32> {
-    var rgb = textureSample(tex, samp, in.uv).rgb;
+    var rgb = resample(in.uv);
     let n = globals.pad.x;
     if (n > 1.0) {
         let coord = clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * ((n - 1.0) / n) + vec3<f32>(0.5 / n);
-        rgb = textureSample(lut_tex, samp, coord).rgb;
+        rgb = textureSampleLevel(lut_tex, samp, coord, 0.0).rgb;
     }
     return vec4<f32>(rgb, 1.0);
+}
+"#;
+
+/// Shared by both shaders: the texture's colour at `uv`. A layer drawn at its
+/// own scale is copied as it is. While zooming, layers of other scales stand
+/// in: enlarged ones are interpolated with a Catmull-Rom cubic (bilinear
+/// shows the texels as blocks), reduced ones averaged over the pixel's
+/// footprint (bilinear skips texels, so thin lines and text flicker).
+const SHADER_RESAMPLE: &str = r#"
+fn texel(uv: vec2<f32>) -> vec3<f32> {
+    return textureSampleLevel(tex, samp, uv, 0.0).rgb;
+}
+
+fn resample(uv: vec2<f32>) -> vec3<f32> {
+    let dims = vec2<f32>(textureDimensions(tex));
+    let dx = dpdx(uv);
+    let dy = dpdy(uv);
+    // Texels per pixel.
+    let step = max(length(dx * dims), length(dy * dims));
+    if ((step > 0.98 && step < 1.02) || dims.x < 2.0) {
+        return texel(uv);
+    }
+    if (step >= 1.02) {
+        let n = i32(clamp(ceil(step), 2.0, 4.0));
+        var sum = vec3<f32>(0.0);
+        for (var j = 0; j < n; j++) {
+            for (var i = 0; i < n; i++) {
+                let o = (vec2<f32>(f32(i), f32(j)) + 0.5) / f32(n) - 0.5;
+                sum += texel(uv + dx * o.x + dy * o.y);
+            }
+        }
+        return sum / f32(n * n);
+    }
+    // Catmull-Rom in nine bilinear taps.
+    let p = uv * dims;
+    let c = floor(p - 0.5) + 0.5;
+    let f = p - c;
+    let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    let w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    let w3 = f * f * (-0.5 + 0.5 * f);
+    let w12 = w1 + w2;
+    let a = (c - 1.0) / dims;
+    let b = (c + w2 / w12) / dims;
+    let d = (c + 2.0) / dims;
+    var rgb = texel(vec2<f32>(a.x, a.y)) * w0.x * w0.y;
+    rgb += texel(vec2<f32>(b.x, a.y)) * w12.x * w0.y;
+    rgb += texel(vec2<f32>(d.x, a.y)) * w3.x * w0.y;
+    rgb += texel(vec2<f32>(a.x, b.y)) * w0.x * w12.y;
+    rgb += texel(vec2<f32>(b.x, b.y)) * w12.x * w12.y;
+    rgb += texel(vec2<f32>(d.x, b.y)) * w3.x * w12.y;
+    rgb += texel(vec2<f32>(a.x, d.y)) * w0.x * w3.y;
+    rgb += texel(vec2<f32>(b.x, d.y)) * w12.x * w3.y;
+    rgb += texel(vec2<f32>(d.x, d.y)) * w3.x * w3.y;
+    return clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 "#;
 
@@ -159,7 +214,9 @@ impl Compositor {
         }
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("pdfrust compositor"),
-            source: wgpu::ShaderSource::Wgsl(if use_immediates { SHADER_IMMEDIATE } else { SHADER_INSTANCED }.into()),
+            source: wgpu::ShaderSource::Wgsl(
+                format!("{}{SHADER_RESAMPLE}", if use_immediates { SHADER_IMMEDIATE } else { SHADER_INSTANCED }).into(),
+            ),
         });
         let mut g0_entries = vec![wgpu::BindGroupLayoutEntry {
             binding: 0,

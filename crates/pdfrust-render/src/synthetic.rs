@@ -599,7 +599,7 @@ impl PageContent for SyntheticPage {
             self.for_each_bbox(region, |_| n += SEGS_PER_ITEM);
             n
         });
-        Preflight { fits, segments }
+        Preflight { fits, segments, small: false }
     }
 
     fn cost_grid(&self, region: Rect, transform: Affine, cols: u32, rows: u32) -> Option<CostGrid> {

@@ -399,6 +399,27 @@ impl PageCache {
         }
         out
     }
+
+    /// Take out the least recently used pages more than `near` pages away
+    /// from `center` until at most `ram` heap bytes are held (idle trim).
+    /// File-backed pixels stay: the system reclaims those by itself.
+    fn shrink(&mut self, ram: u64, center: f64, near: f64) -> Vec<(u32, Arc<dyn PageContent>)> {
+        let mut far: Vec<(u64, u32)> = self
+            .map
+            .iter()
+            .filter(|(p, e)| e.ram > 0 && (f64::from(**p) - center).abs() > near)
+            .map(|(p, e)| (e.tick, *p))
+            .collect();
+        far.sort_unstable();
+        let mut out = Vec::new();
+        for (_, p) in far {
+            if self.bytes <= ram {
+                break;
+            }
+            out.extend(self.remove(p).map(|c| (p, c)));
+        }
+        out
+    }
 }
 
 /// What [`PageCache::insert`] removed (dropped outside the lock).
@@ -455,6 +476,8 @@ pub(crate) struct Piece {
     y: u32,
     w: u32,
     h: u32,
+    /// Vello's small buffers are enough (`Preflight::small`).
+    small: bool,
 }
 
 pub(crate) struct Encoded {
@@ -1043,6 +1066,34 @@ impl Shared {
         }
     }
 
+    /// Idle trim of the page cache (see [`PageCache::shrink`]): the bytes
+    /// given back. The pages load again when a tile needs them.
+    pub fn trim_pages(&self, ram: u64, center: f64, near: f64) -> u64 {
+        let out = {
+            let mut s = self.sched.lock();
+            let before = s.pages.bytes;
+            let out = s.pages.shrink(ram, center, near);
+            if out.is_empty() {
+                return 0;
+            }
+            for (p, _) in &out {
+                s.refine_pending.remove(p);
+            }
+            self.refine_pending_n.store(s.refine_pending.len(), Ordering::Relaxed);
+            self.publish_page_bytes(&s);
+            self.publish_content(|v| {
+                for (p, _) in &out {
+                    v.drafts.remove(p);
+                }
+            });
+            (before - s.pages.bytes, out)
+        };
+        // Freeing hundreds of megabytes takes a while: not on this thread.
+        let (freed, pages) = out;
+        std::thread::spawn(move || drop(pages));
+        freed
+    }
+
     /// Store the page cache sizes for the UI. Call with the scheduler lock held.
     fn publish_page_bytes(&self, s: &Sched) {
         self.page_cache_bytes.store(s.pages.bytes, Ordering::Relaxed);
@@ -1185,14 +1236,31 @@ pub(crate) fn kick(shared: &Shared) {
 /// With only leaf jobs to steal, that cannot happen. For the same reason the
 /// pieces of a split tile are not rayon jobs: they wait in the scheduler's
 /// own queue ([`Sched::pieces`]) and only the pump loops take them.
+///
+/// Loops are queued jobs too until a thread has taken them, so none does any
+/// work before all of its pool have one ([`spawn_loops`]). A pump that loaded
+/// a page earlier and waited in it for an image to be decoded stole one of
+/// the loops still queued, and the page never finished loading.
 pub(crate) fn start_loops(shared: &Arc<Shared>, pools: &Pools) {
-    for _ in 0..shared.workers {
-        let sh = shared.clone();
-        pools.work.spawn(move || pump(&sh));
-    }
-    for _ in 0..MAX_REFINES {
-        let sh = shared.clone();
-        pools.refine.spawn(move || refine_loop(&sh));
+    let sh = shared.clone();
+    spawn_loops(&pools.work, shared.workers, move || pump(&sh));
+    let sh = shared.clone();
+    spawn_loops(&pools.refine, MAX_REFINES, move || refine_loop(&sh));
+}
+
+/// Run `body` `n` times on `pool` (which has at least `n` threads and nothing
+/// else to do), each on a thread of its own, all from the moment the last of
+/// them has its thread.
+fn spawn_loops(pool: &rayon::ThreadPool, n: usize, body: impl Fn() + Send + Sync + 'static) {
+    debug_assert!(pool.current_num_threads() >= n, "{n} loops need a thread each");
+    let shared = Arc::new((std::sync::Barrier::new(n), body));
+    for _ in 0..n {
+        let shared = shared.clone();
+        pool.spawn(move || {
+            // (Blocks the thread: a waiting one steals no other loop.)
+            shared.0.wait();
+            (shared.1)();
+        });
     }
 }
 
@@ -1851,7 +1919,7 @@ fn encode_rec(
         if !splittable && !fits {
             log::warn!("{w}x{h} px piece still exceeds Vello's limits; it may render incompletely");
         }
-        out.pieces.push(Piece { scene, x: x0, y: y0, w, h });
+        out.pieces.push(Piece { scene, x: x0, y: y0, w, h, small: pre.small });
     }
 }
 
@@ -2081,7 +2149,8 @@ fn make_renderer(ctx: &RasterCtx) -> Option<vello::Renderer> {
     }
     crate::memlog::mark("Vello renderer", Some(&ctx.gpu.device));
     match renderer {
-        Ok(r) => {
+        Ok(mut r) => {
+            r.set_small_buffers(true);
             ctx.shared.renderer_alive.store(true, Ordering::Release);
             Some(r)
         }
@@ -2249,6 +2318,12 @@ fn raster_loop(ctx: RasterCtx) {
                 height: piece.h,
                 antialiasing_method: vello::AaConfig::Area,
             };
+            // Small buffers until a scene needs the full ones; those are kept
+            // as long as the renderer (it goes with an idle trim).
+            if !piece.small && renderer.small_buffers() {
+                log::info!("dense content: Vello's full-size buffers from here on");
+                renderer.set_small_buffers(false);
+            }
             let t_submit = Instant::now();
             diag::set(St::RasterRender);
             if let Err(e) = renderer.render_to_texture(&ctx.gpu.device, &ctx.gpu.queue, &piece.scene, target, &params) {
@@ -3117,6 +3192,45 @@ mod tests {
 
     fn page(bytes: usize, mapped: usize) -> Arc<dyn PageContent> {
         Arc::new(Sized { bytes, mapped })
+    }
+
+    /// A loop that waits for another pool's work steals queued jobs of its
+    /// own pool meanwhile: never one of the loops (see `start_loops`).
+    #[test]
+    fn no_loop_starts_inside_another() {
+        thread_local!(static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) });
+        let other = Arc::new(rayon::ThreadPoolBuilder::new().num_threads(2).build().unwrap());
+        for _ in 0..200 {
+            let pool = rayon::ThreadPoolBuilder::new().num_threads(6).build().unwrap();
+            let (tx, rx) = std::sync::mpsc::channel();
+            let tx = Mutex::new(tx);
+            let other = other.clone();
+            spawn_loops(&pool, 6, move || {
+                let nested = DEPTH.replace(DEPTH.get() + 1) > 0;
+                other.install(|| std::thread::sleep(Duration::from_micros(300)));
+                DEPTH.set(DEPTH.get() - 1);
+                tx.lock().send(nested).unwrap();
+            });
+            for _ in 0..6 {
+                assert!(!rx.recv_timeout(Duration::from_secs(20)).unwrap(), "a loop was stolen by another");
+            }
+        }
+    }
+
+    #[test]
+    fn page_cache_shrinks_to_the_pages_near_the_view() {
+        let budget = PageBudget { ram: 10_000, mapped: 0 };
+        let mut c = PageCache::default();
+        for p in 0..10 {
+            c.insert(p, page(100, 0), budget);
+        }
+        c.get(0);
+        // Oldest first, never within two pages of the view, page 0 was used last.
+        let gone: Vec<u32> = c.shrink(500, 5.0, 2.0).into_iter().map(|(p, _)| p).collect();
+        assert_eq!(gone, [1, 2, 8, 9, 0]);
+        assert_eq!((c.bytes, c.len()), (500, 5));
+        assert!(c.shrink(0, 5.0, 2.0).is_empty());
+        assert_eq!(c.shrink(400, 9.0, 0.0).len(), 1);
     }
 
     #[test]

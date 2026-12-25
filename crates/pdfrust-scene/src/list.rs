@@ -760,7 +760,7 @@ impl PageContent for PageList {
 
     fn preflight(&self, region: Rect, transform: Affine) -> Preflight {
         let cost = self.region_cost(region, transform);
-        Preflight { fits: cost.fits_vello(), segments: Some(cost.segments) }
+        Preflight { fits: cost.fits_vello(), segments: Some(cost.segments), small: cost.fits_small() }
     }
 
     fn is_draft(&self) -> bool {

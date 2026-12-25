@@ -192,7 +192,7 @@ pub fn show(ui: &mut egui::Ui, panel: &Panel, actions: &mut Vec<Action>) {
     ui.allocate_rect(bar, Sense::hover());
     if let Some(t) = &panel.title {
         let r = Rect::from_min_max(egui::pos2(bar.left() + 12.0, bar.top()), egui::pos2(bar.right() - 36.0, bar.bottom()));
-        if label_text(ui, r, t, FontId::proportional(11.5), *TEXT_DIM) {
+        if label_text(ui, r, t, FontId::proportional(crate::theme::CAPTION), *TEXT_DIM) {
             ui.interact(r, Id::unique("layers-title"), Sense::hover()).on_hover_text(t.as_str());
         }
     }
@@ -255,7 +255,7 @@ fn row_ui(ui: &mut egui::Ui, row: &Row, cell: Rect, resp: egui::Response, action
     match &row.kind {
         Kind::Label(label) => {
             let text = Rect::from_min_max(egui::pos2(arrow.right() + 2.0, cell.top()), egui::pos2(cell.right() - 12.0, cell.bottom()));
-            let resp = if label_text(ui, text, label, FontId::proportional(11.5), *TEXT_DIM) { resp.on_hover_text(label.as_str()) } else { resp };
+            let resp = if label_text(ui, text, label, FontId::proportional(crate::theme::CAPTION), *TEXT_DIM) { resp.on_hover_text(label.as_str()) } else { resp };
             if resp.clicked() && row.has_children {
                 actions.push(Action::Collapse(row.key, row.open));
             }
@@ -267,7 +267,7 @@ fn row_ui(ui: &mut egui::Ui, row: &Row, cell: Rect, resp: egui::Response, action
             let right = if *locked { cell.right() - 30.0 } else { cell.right() - 12.0 };
             let text = Rect::from_min_max(egui::pos2(mark.right() + 7.0, cell.top()), egui::pos2(right, cell.bottom()));
             let color = if enabled { *TEXT } else { *TEXT_DISABLED };
-            let truncated = label_text(ui, text, name, FontId::proportional(12.5), color);
+            let truncated = label_text(ui, text, name, FontId::proportional(crate::theme::LABEL), color);
             if *locked {
                 let lock = Rect::from_center_size(egui::pos2(cell.right() - 20.0, cell.center().y), Vec2::splat(14.0));
                 icons::paint(ui.painter(), lock, Icon::Lock, *TEXT_DISABLED);

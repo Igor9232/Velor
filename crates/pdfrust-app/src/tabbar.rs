@@ -19,7 +19,7 @@ use crate::theme::{ACCENT, CHROME_BG, CHROME_EDGE, HOVER, PRESSED, RADIUS_SM, TE
 use crate::ui::UiAction;
 
 /// Height of the strip, points.
-pub const STRIP_H: f32 = 36.0;
+pub const STRIP_H: f32 = 38.0;
 /// A tab never gets narrower than this (more tabs scroll) or wider than
 /// `MAX_W`.
 const MIN_W: f32 = 120.0;
@@ -370,12 +370,16 @@ fn paint_tab(
     let p = ui.painter();
     let chosen = motion::toggle_t(ui, Id::unique(("active-document", t.id)), active || lifted);
     let down = motion::toggle_t(ui, Id::unique(("tab-press", t.id)), pressed);
-    let fill = motion::mix(HOVER.gamma_multiply(hover_t), crate::theme::ACCENT_SOFT, chosen);
-    p.rect_filled(body.shrink(down), 9, motion::mix(fill, PRESSED, down));
-    if lifted || crate::theme::is_high_contrast() && active {
-        p.rect_stroke(body, 9, Stroke::new(1.0, *ACCENT), egui::StrokeKind::Inside);
+    p.rect_filled(body.shrink(down), crate::theme::RADIUS, motion::mix(HOVER.gamma_multiply(hover_t), PRESSED, down));
+    if chosen > 0.01 {
+        let mut plate = p.clone();
+        plate.multiply_opacity(chosen);
+        motion::raised(&plate, body.shrink(down), crate::theme::RADIUS);
     }
-    let mark = Rect::from_center_size(rect.left_center() + Vec2::new(17.0, 0.0), Vec2::splat(16.0 + hover_t));
+    if lifted || crate::theme::is_high_contrast() && active {
+        p.rect_stroke(body, crate::theme::RADIUS, Stroke::new(1.0, *ACCENT), egui::StrokeKind::Inside);
+    }
+    let mark = Rect::from_center_size(rect.left_center() + Vec2::new(17.0, 0.0), Vec2::splat(15.0));
     icons::paint(p, mark, Icon::FileDoc, motion::mix(TEXT_DIM, ACCENT, chosen));
     let text_left = rect.left() + 32.0;
     let text_right = rect.right() - 27.0;
@@ -383,9 +387,9 @@ fn paint_tab(
     let color = motion::mix(motion::mix(TEXT_DIM, TEXT, hover_t), TEXT_STRONG, chosen);
     let mut job = LayoutJob::default();
     if t.dirty {
-        job.append("• ", 0.0, TextFormat { font_id: crate::theme::semibold(13.0), color: *ACCENT, ..Default::default() });
+        job.append("• ", 0.0, TextFormat { font_id: crate::theme::semibold(crate::theme::BODY), color: *ACCENT, ..Default::default() });
     }
-    let font = if active || lifted { crate::theme::semibold(12.5) } else { FontId::proportional(12.5) };
+    let font = if active || lifted { crate::theme::semibold(crate::theme::LABEL) } else { FontId::proportional(crate::theme::LABEL) };
     job.append(&t.name, 0.0, TextFormat { font_id: font, color, ..Default::default() });
     job.wrap = TextWrapping::truncate_at_width(max_w);
     let galley = p.layout_job(job);

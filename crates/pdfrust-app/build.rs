@@ -25,6 +25,13 @@ const RT_ICON: u16 = 3;
 const RT_GROUP_ICON: u16 = 14;
 const RT_VERSION: u16 = 16;
 const RT_MANIFEST: u16 = 24;
+/// Windows libraries only some features need (printing, file dialogs, updates,
+/// signatures, screen readers, crash reports): loading them all took a good
+/// part of the start.
+const LATE_DLLS: [&str; 12] = [
+    "comdlg32.dll", "winspool.drv", "winhttp.dll", "wintrust.dll", "crypt32.dll", "ncrypt.dll", "dbghelp.dll",
+    "secur32.dll", "setupapi.dll", "uiautomationcore.dll", "oleaut32.dll", "shell32.dll",
+];
 /// Language-neutral resources.
 const LANG: u16 = 0;
 /// MOVEABLE | PURE | DISCARDABLE, what resource compilers write for icons.
@@ -37,6 +44,7 @@ fn main() {
     }
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rustc-env=VELOR_COPYRIGHT={COPYRIGHT}");
+    compress_notices(&manifest.join("../../packaging/THIRD-PARTY-NOTICES.txt"));
     let windows = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
     let msvc = std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
     if !(windows && msvc) {
@@ -50,6 +58,23 @@ fn main() {
     // The manifest is in the resources: the linker must not make one too
     // (a second RT_MANIFEST 1 would not link).
     println!("cargo:rustc-link-arg-bin=pdfrust=/MANIFEST:NO");
+    // Loaded at their first use instead of at every start.
+    for dll in LATE_DLLS {
+        println!("cargo:rustc-link-arg-bin=pdfrust=/DELAYLOAD:{dll}");
+    }
+    println!("cargo:rustc-link-arg-bin=pdfrust=delayimp.lib");
+    // (No warning for one the linker finds no import of.)
+    println!("cargo:rustc-link-arg-bin=pdfrust=/IGNORE:4199");
+}
+
+/// The third-party notices as the program carries them (`install/legal.rs`).
+fn compress_notices(path: &Path) {
+    println!("cargo:rerun-if-changed={}", path.display());
+    let text = std::fs::read(path).expect("read the third-party notices");
+    let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::best());
+    std::io::Write::write_all(&mut z, &text).expect("compress");
+    let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("notices.z");
+    std::fs::write(out, z.finish().expect("compress")).expect("write notices.z");
 }
 
 fn resources(assets: &Path) -> Vec<u8> {

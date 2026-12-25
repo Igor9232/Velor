@@ -129,6 +129,12 @@ fn file_name(key: &DocKey, page: u32, preview_size: u32) -> String {
     format!("{}-p{page}-s{preview_size}.png", key.0)
 }
 
+/// The stored preview file of a page of the document at `path`, as it is on
+/// disk now (reads the ends of the file: not for the UI thread).
+pub fn stored_page(dir: &Path, path: &Path, page: u32, preview_size: u32) -> Option<Vec<u8>> {
+    fs::read(dir.join(file_name(&doc_key(path).ok()?, page, preview_size))).ok()
+}
+
 /// A preview read from disk.
 pub struct Stored {
     pub generation: u64,

@@ -31,6 +31,8 @@ egui-wgpu.workspace = true
 egui-winit.workspace = true
 rfd.workspace = true
 log.workspace = true
+# Unpacks the third-party notices (already in the build, for PDF streams).
+flate2 = "1.1"
 env_logger.workspace = true
 png.workspace = true
 pollster.workspace = true
@@ -47,3 +49,6 @@ p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"]
 # pdfrust-ocr), three more of its features; nothing new is downloaded.
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", optional = true, features = ["Win32_Foundation", "Win32_Media_Speech", "Win32_System_Com"] }
+
+[build-dependencies]
+flate2 = "1.1"

@@ -1,7 +1,9 @@
 //! Colours, metrics, typography and the egui style of Velor's interface.
 //!
-//! Teal controls on ink or porcelain surfaces. High contrast takes its
-//! colours from Windows. Normal text pairs are checked in both palettes.
+//! The chrome is strictly neutral grey, so that it never shifts how the
+//! colours of a page are seen, and white is left to paper and to what floats
+//! above the desk. The one accent marks where the reader is and what the main
+//! action is. High contrast takes its colours from Windows. Normal text pairs are checked in both palettes.
 //!
 //! The colour names (`TEXT`, `ACCENT`, ...) are [`ThemeColor`]s: `Copy`
 //! handles that read the current palette via an atomic load and array index
@@ -11,6 +13,7 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
+use egui::epaint::text::{FontTweak, VariationCoords};
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Shadow, Stroke, TextStyle, Vec2};
 
 /// Which palette the user wants.
@@ -192,80 +195,80 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
-/// Ink (WCAG AA >=4.5:1 on every text pair).
+/// Dark desk (WCAG AA >=4.5:1 on every text pair).
 const DARK: [Color32; SLOTS] = [
-    rgb(25, 30, 34),                                         // ChromeBg
-    rgb(32, 39, 43),                                         // SurfaceBg
-    rgb(49, 58, 63),                                         // ChromeEdge
-    rgb(16, 21, 23),                                         // CanvasBg
-    rgb(19, 25, 28),                                         // FieldBg
-    rgb(65, 77, 82),                                         // FieldEdge
-    rgb(42, 51, 56),                                         // Hover
-    rgb(56, 72, 77),                                         // Pressed
-    rgb(230, 240, 238),                                      // Text
-    rgb(164, 183, 185),                                      // TextDim
-    rgb(121, 139, 144),                                      // TextDisabled
-    rgb(99, 235, 203),                                       // Accent
-    rgb(0, 118, 103),                                        // AccentFill
-    rgb(23, 63, 60),                                         // AccentSoft
+    rgb(30, 30, 30),                                         // ChromeBg
+    rgb(36, 36, 36),                                         // SurfaceBg
+    rgb(49, 49, 49),                                         // ChromeEdge
+    rgb(20, 20, 20),                                         // CanvasBg
+    rgb(22, 22, 22),                                         // FieldBg
+    rgb(70, 70, 70),                                         // FieldEdge
+    rgb(49, 49, 49),                                         // Hover
+    rgb(62, 62, 62),                                         // Pressed
+    rgb(233, 233, 233),                                      // Text
+    rgb(170, 170, 170),                                      // TextDim
+    rgb(118, 118, 118),                                      // TextDisabled
+    rgb(126, 214, 193),                                      // Accent
+    rgb(22, 122, 103),                                       // AccentFill
+    rgb(41, 58, 54),                                         // AccentSoft
     rgb(255, 255, 255),                                      // OnAccentFill
-    rgb(33, 41, 44),                                         // PopupBg
-    rgb(63, 74, 78),                                         // PopupEdge
-    rgb(38, 46, 50),                                         // CardBg
-    rgb(53, 65, 71),                                         // CardEdge
-    rgb(255, 153, 148),                                      // Danger
-    rgb(195, 49, 61),                                        // DangerFill
-    rgb(15, 38, 36),                                         // OnAccent
-    rgb(83, 117, 112),                                       // HoverEdge
-    rgb(248, 255, 254),                                      // TextStrong
-    rgb(38, 88, 84),                                         // SelectionBg
-    rgb(69, 84, 88),                                         // ThumbIdle
-    rgb(118, 142, 144),                                      // ThumbHovered
-    rgb(145, 175, 172),                                      // ThumbDragged
-    rgb(52, 64, 68),                                         // Placeholder
-    Color32::from_rgba_unmultiplied_const(27, 194, 164, 40), // DropFill
-    rgb(97, 221, 175),                                       // Good
-    rgb(246, 190, 99),                                       // Warn
+    rgb(41, 41, 41),                                         // PopupBg
+    rgb(63, 63, 63),                                         // PopupEdge
+    rgb(45, 45, 45),                                         // CardBg
+    rgb(60, 60, 60),                                         // CardEdge
+    rgb(255, 152, 143),                                      // Danger
+    rgb(193, 52, 56),                                        // DangerFill
+    rgb(14, 36, 31),                                         // OnAccent
+    rgb(98, 98, 98),                                         // HoverEdge
+    rgb(251, 251, 251),                                      // TextStrong
+    rgb(38, 84, 75),                                         // SelectionBg
+    rgb(78, 78, 78),                                         // ThumbIdle
+    rgb(120, 120, 120),                                      // ThumbHovered
+    rgb(150, 150, 150),                                      // ThumbDragged
+    rgb(58, 58, 58),                                         // Placeholder
+    Color32::from_rgba_unmultiplied_const(126, 214, 193, 28),// DropFill
+    rgb(112, 212, 166),                                      // Good
+    rgb(243, 190, 104),                                      // Warn
     Color32::from_rgba_premultiplied(0, 0, 0, 120),          // PageEdge
-    Color32::from_rgba_premultiplied(0, 0, 0, 125),          // Shadow
+    Color32::from_rgba_premultiplied(0, 0, 0, 120),          // Shadow
 ];
 
-/// Porcelain (WCAG AA >=4.5:1 on every pair).
+/// Light desk (WCAG AA >=4.5:1 on every pair).
 const LIGHT: [Color32; SLOTS] = [
-    rgb(255, 255, 255),                                      // ChromeBg
-    rgb(244, 247, 247),                                      // SurfaceBg
-    rgb(223, 230, 230),                                      // ChromeEdge
-    rgb(232, 238, 238),                                      // CanvasBg
+    rgb(243, 243, 243),                                      // ChromeBg
+    rgb(248, 248, 248),                                      // SurfaceBg
+    rgb(225, 225, 225),                                      // ChromeEdge
+    rgb(229, 229, 229),                                      // CanvasBg
     rgb(255, 255, 255),                                      // FieldBg
-    rgb(214, 225, 223),                                      // FieldEdge
-    rgb(232, 239, 238),                                      // Hover
-    rgb(211, 228, 225),                                      // Pressed
-    rgb(39, 52, 57),                                         // Text
-    rgb(82, 100, 103),                                       // TextDim
-    rgb(149, 165, 167),                                      // TextDisabled
-    rgb(0, 108, 96),                                         // Accent
-    rgb(0, 122, 105),                                        // AccentFill
-    rgb(216, 245, 236),                                      // AccentSoft
+    rgb(207, 207, 207),                                      // FieldEdge
+    rgb(231, 231, 231),                                      // Hover
+    rgb(217, 217, 217),                                      // Pressed
+    rgb(40, 40, 40),                                         // Text
+    rgb(93, 93, 93),                                         // TextDim
+    rgb(158, 158, 158),                                      // TextDisabled
+    rgb(0, 104, 88),                                         // Accent
+    rgb(0, 108, 92),                                         // AccentFill
+    rgb(217, 234, 229),                                      // AccentSoft
     rgb(255, 255, 255),                                      // OnAccentFill
     rgb(255, 255, 255),                                      // PopupBg
-    rgb(214, 226, 224),                                      // PopupEdge
+    rgb(217, 217, 217),                                      // PopupEdge
     rgb(255, 255, 255),                                      // CardBg
-    rgb(223, 230, 230),                                      // CardEdge
-    rgb(182, 52, 67),                                        // Danger
-    rgb(191, 49, 65),                                        // DangerFill
+    rgb(222, 222, 222),                                      // CardEdge
+    rgb(184, 42, 50),                                        // Danger
+    rgb(188, 46, 54),                                        // DangerFill
     rgb(255, 255, 255),                                      // OnAccent
-    rgb(150, 183, 176),                                      // HoverEdge
-    rgb(18, 37, 38),                                         // TextStrong
-    rgb(182, 234, 220),                                      // SelectionBg
-    rgb(181, 201, 198),                                      // ThumbIdle
-    rgb(130, 154, 152),                                      // ThumbHovered
-    rgb(99, 123, 122),                                       // ThumbDragged
-    rgb(220, 231, 230),                                      // Placeholder
-    Color32::from_rgba_unmultiplied_const(27, 194, 164, 40), // DropFill
-    rgb(8, 117, 85),                                         // Good
-    rgb(151, 85, 15),                                        // Warn
-    Color32::from_rgba_premultiplied(15, 23, 42, 48),        // PageEdge
-    Color32::from_rgba_premultiplied(15, 23, 42, 36),        // Shadow
+    rgb(172, 172, 172),                                      // HoverEdge
+    rgb(20, 20, 20),                                         // TextStrong
+    rgb(186, 226, 215),                                      // SelectionBg
+    rgb(188, 188, 188),                                      // ThumbIdle
+    rgb(146, 146, 146),                                      // ThumbHovered
+    rgb(116, 116, 116),                                      // ThumbDragged
+    rgb(222, 222, 222),                                      // Placeholder
+    Color32::from_rgba_unmultiplied_const(0, 108, 92, 26),   // DropFill
+    rgb(6, 112, 80),                                         // Good
+    rgb(146, 80, 12),                                        // Warn
+    Color32::from_rgba_premultiplied(0, 0, 0, 40),           // PageEdge
+    Color32::from_rgba_premultiplied(0, 0, 0, 38),           // Shadow
 ];
 
 #[cfg(not(test))]
@@ -560,28 +563,40 @@ pub fn resolve(mode: ThemeMode, system_light: Option<bool>) -> bool {
 // ------------------------------------------------------------ layout metrics
 
 /// Document title bar and file controls.
-pub const TOOLBAR_H: f32 = 60.0;
+pub const TOOLBAR_H: f32 = 52.0;
 /// Contextual ribbon strip height directly beneath the header.
-pub const RIBBON_H: f32 = 52.0;
+pub const RIBBON_H: f32 = 46.0;
 /// Contextual annotation/tool property strip height beneath the ribbon.
 pub const SUB_RIBBON_H: f32 = 34.0;
 /// Height reserved for the page control dock.
-pub const STATUSBAR_H: f32 = 57.0;
-/// Far-left vertical icon rail width.
-pub const RAIL_W: f32 = 82.0;
-/// Collapsible navigation panel width beside the icon rail.
-pub const SIDEBAR_W: f32 = 218.0;
+pub const STATUSBAR_H: f32 = 58.0;
+/// Collapsible navigation panel width.
+pub const SIDEBAR_W: f32 = 248.0;
 pub const SCROLLBAR_W: f32 = 12.0;
 
 /// Corner radius tokens.
 pub const RADIUS_SM: u8 = 5;
-pub const RADIUS: u8 = 9;
-pub const RADIUS_LG: u8 = 13;
-pub const RADIUS_MODAL: u8 = 18;
+pub const RADIUS: u8 = 8;
+pub const RADIUS_LG: u8 = 12;
+pub const RADIUS_MODAL: u8 = 16;
 
-/// Semibold UI font (Segoe UI Semibold on Windows, falls back cleanly to proportional).
+/// The type scale. Every label of the interface uses one of these sizes.
+pub const CAPTION: f32 = 11.0;
+pub const LABEL: f32 = 12.0;
+pub const BODY: f32 = 13.0;
+pub const SUBTITLE: f32 = 15.0;
+pub const TITLE: f32 = 18.0;
+pub const DISPLAY: f32 = 24.0;
+
+/// The interface font, semibold.
 pub fn semibold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("semibold".into()))
+}
+
+/// Text that stands for text of a page while it is typed (a form field, a
+/// text box): Segoe UI, close in width to the Helvetica it will be saved in.
+pub fn page_font(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("page".into()))
 }
 
 pub fn setup(ctx: &egui::Context) {
@@ -619,10 +634,10 @@ fn style(s: &mut egui::Style, light: bool) {
     });
     let c = |tc: ThemeColor| hc.map_or_else(|| tc.of(light), |p| p[tc.0 as usize]);
     s.text_styles = [
-        (TextStyle::Small, FontId::proportional(11.5)),
-        (TextStyle::Body, FontId::proportional(13.0)),
-        (TextStyle::Button, FontId::proportional(13.0)),
-        (TextStyle::Heading, semibold(19.0)),
+        (TextStyle::Small, FontId::proportional(CAPTION)),
+        (TextStyle::Body, FontId::proportional(BODY)),
+        (TextStyle::Button, FontId::proportional(BODY)),
+        (TextStyle::Heading, semibold(TITLE)),
         (TextStyle::Monospace, FontId::monospace(12.0)),
     ]
     .into();
@@ -645,8 +660,8 @@ fn style(s: &mut egui::Style, light: bool) {
     v.window_stroke = Stroke::new(1.0, c(POPUP_EDGE));
     v.window_corner_radius = CornerRadius::same(RADIUS_MODAL);
     v.menu_corner_radius = CornerRadius::same(RADIUS_LG);
-    v.popup_shadow = Shadow { offset: [0, 4], blur: 18, spread: 0, color: c(SHADOW).gamma_multiply(0.72) };
-    v.window_shadow = Shadow { offset: [0, 14], blur: 44, spread: 0, color: c(SHADOW) };
+    v.popup_shadow = Shadow { offset: [0, 8], blur: 28, spread: 0, color: c(SHADOW).gamma_multiply(0.85) };
+    v.window_shadow = Shadow { offset: [0, 18], blur: 56, spread: 0, color: c(SHADOW).gamma_multiply(0.7) };
     v.extreme_bg_color = c(FIELD_BG);
     v.faint_bg_color = c(HOVER);
     v.selection.bg_fill = c(SELECTION_BG);
@@ -694,20 +709,66 @@ fn style(s: &mut egui::Style, light: bool) {
     s.visuals.text_cursor.blink = false;
 }
 
-/// Install Windows' native Segoe UI Regular and Semibold ahead of egui's fallbacks.
+/// Manrope (variable, digits of one width), then Windows' Segoe UI for the
+/// scripts and symbols Manrope lacks, then egui's own fonts.
 fn install_fonts(ctx: &egui::Context) {
+    const LATIN: &[u8] = include_bytes!("../assets/fonts/Manrope.ttf");
+    const LATIN_EXT: &[u8] = include_bytes!("../assets/fonts/Manrope-ext.ttf");
     let mut fonts = FontDefinitions::default();
-    if let Some(bytes) = system_font("segoeui.ttf") {
-        fonts.font_data.insert("system-ui".to_owned(), Arc::new(FontData::from_owned(bytes)));
-        fonts.families.entry(FontFamily::Proportional).or_default().insert(0, "system-ui".to_owned());
-    }
-    let mut sb_chain = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
-    if let Some(bytes) = system_font("seguisb.ttf").or_else(|| system_font("segoeuib.ttf")) {
-        fonts.font_data.insert("system-ui-sb".to_owned(), Arc::new(FontData::from_owned(bytes)));
-        sb_chain.insert(0, "system-ui-sb".to_owned());
-    }
-    fonts.families.insert(FontFamily::Name("semibold".into()), sb_chain);
+    let base = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    let mut system = |file: &str, name: &str| -> Option<String> {
+        fonts.font_data.insert(name.to_owned(), Arc::new(FontData::from_owned(system_font(file)?)));
+        Some(name.to_owned())
+    };
+    let regular = system("segoeui.ttf", "system-ui");
+    let bold = system("seguisb.ttf", "system-ui-sb").or_else(|| system("segoeuib.ttf", "system-ui-sb"));
+    let mut chain = |family: FontFamily, weight: f32, fallback: Option<&String>| {
+        let mut names = Vec::new();
+        for (part, bytes) in [("latin", LATIN), ("latin-ext", LATIN_EXT)] {
+            let name = format!("manrope-{part}-{weight}");
+            let tweak = FontTweak { coords: VariationCoords::new([(b"wght", weight)]), ..Default::default() };
+            fonts.font_data.insert(name.clone(), Arc::new(FontData::from_static(bytes).tweak(tweak)));
+            names.push(name);
+        }
+        names.extend(fallback.or(regular.as_ref()).cloned());
+        names.extend(base.iter().cloned());
+        fonts.families.insert(family, names);
+    };
+    chain(FontFamily::Proportional, 500.0, None);
+    chain(FontFamily::Name("semibold".into()), 680.0, bold.as_ref());
+    let page = regular.iter().chain(&base).cloned().collect();
+    fonts.families.insert(FontFamily::Name("page".into()), page);
     ctx.set_fonts(fonts);
+}
+
+/// Give the window's title bar the colour of the header below it, so the two
+/// read as one surface (Windows 11; older versions ignore it).
+pub fn tint_caption(hwnd: isize) {
+    #[cfg(windows)]
+    {
+        #[link(name = "dwmapi")]
+        extern "system" {
+            fn DwmSetWindowAttribute(hwnd: isize, attribute: u32, value: *const core::ffi::c_void, size: u32) -> i32;
+        }
+        const DWMWA_CAPTION_COLOR: u32 = 35;
+        const DWMWA_TEXT_COLOR: u32 = 36;
+        const DWMWA_COLOR_DEFAULT: u32 = 0xFFFF_FFFF;
+        if hwnd == 0 {
+            return;
+        }
+        let bgr = |c: ThemeColor| {
+            let [r, g, b, _] = c.get().to_array();
+            u32::from_le_bytes([r, g, b, 0])
+        };
+        let (fill, text) = if is_high_contrast() { (DWMWA_COLOR_DEFAULT, DWMWA_COLOR_DEFAULT) } else { (bgr(CHROME_BG), bgr(TEXT_DIM)) };
+        for (attribute, value) in [(DWMWA_CAPTION_COLOR, fill), (DWMWA_TEXT_COLOR, text)] {
+            // SAFETY: a COLORREF and its size; an attribute the system does
+            // not know is refused with an error code.
+            unsafe { DwmSetWindowAttribute(hwnd, attribute, (&value as *const u32).cast(), 4) };
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = hwnd;
 }
 
 fn system_font(file: &str) -> Option<Vec<u8>> {
@@ -822,13 +883,24 @@ mod tests {
         assert_eq!(TEXT.get(), TEXT.of(is_light()));
     }
 
+    /// The colours of a page are judged against the chrome around it.
+    #[test]
+    fn chrome_is_neutral_grey() {
+        for light in [false, true] {
+            for c in [CHROME_BG, SURFACE_BG, CANVAS_BG, CHROME_EDGE, HOVER, POPUP_BG, FIELD_BG, TEXT, TEXT_DIM] {
+                let [r, g, b, _] = c.of(light).to_array();
+                assert!(r == g && g == b, "{c:?} has a tint: {r} {g} {b}");
+            }
+        }
+    }
+
     #[test]
     fn colours_follow_the_palette_and_canvas_matches() {
         set_light(false);
-        assert_eq!(TEXT.of(false), Color32::from_rgb(230, 240, 238));
-        assert_eq!(CANVAS_BG.of(false), Color32::from_rgb(16, 21, 23));
+        assert_eq!(TEXT.of(false), Color32::from_rgb(233, 233, 233));
+        assert_eq!(CANVAS_BG.of(false), Color32::from_rgb(20, 20, 20));
         let dark = canvas_clear();
-        assert_eq!([(dark[0] * 255.0).round() as u8, (dark[1] * 255.0).round() as u8, (dark[2] * 255.0).round() as u8], [16, 21, 23]);
+        assert_eq!([(dark[0] * 255.0).round() as u8, (dark[1] * 255.0).round() as u8, (dark[2] * 255.0).round() as u8], [20, 20, 20]);
         assert_ne!(TEXT.of(true), TEXT.of(false));
         assert!(resolve(ThemeMode::System, Some(true)));
         assert!(!resolve(ThemeMode::System, None));

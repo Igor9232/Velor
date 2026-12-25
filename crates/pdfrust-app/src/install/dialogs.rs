@@ -538,8 +538,8 @@ impl Dialogs {
         }
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.add(egui::Label::new(RichText::new(text::SETUP_FOLDER.get()).size(12.0).color(TEXT_DIM)).selectable(false));
-            ui.add(egui::Label::new(RichText::new(dir).size(12.0).color(TEXT)).wrap());
+            ui.add(egui::Label::new(RichText::new(text::SETUP_FOLDER.get()).size(crate::theme::LABEL).color(TEXT_DIM)).selectable(false));
+            ui.add(egui::Label::new(RichText::new(dir).size(crate::theme::LABEL).color(TEXT)).wrap());
         });
         if let Some(v) = &self.status.version {
             pill(ui, &fill(text::SETUP_REPLACES.get(), &[v]));
@@ -581,7 +581,7 @@ impl Dialogs {
             })
             .inner;
         ui.add_space(2.0);
-        ui.add(egui::Label::new(RichText::new(text::SETUP_LATER.get()).size(11.5).color(TEXT_DIM)).wrap().selectable(false));
+        ui.add(egui::Label::new(RichText::new(text::SETUP_LATER.get()).size(crate::theme::CAPTION).color(TEXT_DIM)).wrap().selectable(false));
         a
     }
 
@@ -674,7 +674,7 @@ impl Dialogs {
         // The copyright line, and the texts the program comes with (no
         // acceptance step: shown on request only).
         ui.add_space(8.0);
-        ui.add(egui::Label::new(RichText::new(legal::COPYRIGHT).size(12.0).color(TEXT_DIM)).selectable(false));
+        ui.add(egui::Label::new(RichText::new(legal::COPYRIGHT).size(crate::theme::LABEL).color(TEXT_DIM)).selectable(false));
         let mut link_action = Action::None;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 16.0;
@@ -709,7 +709,7 @@ fn item(ui: &mut egui::Ui, label: &str) -> bool {
 /// A dialog's title (also its name for screen readers).
 fn title(ui: &mut egui::Ui, t: &str) {
     crate::a11y::dialog_title(ui, t);
-    ui.add(egui::Label::new(RichText::new(t).font(crate::theme::semibold(17.0)).color(TEXT_STRONG)).wrap().selectable(false));
+    ui.add(egui::Label::new(RichText::new(t).font(crate::theme::semibold(crate::theme::TITLE)).color(TEXT_STRONG)).wrap().selectable(false));
     ui.add_space(8.0);
 }
 
@@ -726,7 +726,7 @@ fn header(ui: &mut egui::Ui, t: &str, done: bool) {
                 let (r, _) = ui.allocate_exact_size(Vec2::splat(32.0), Sense::hover());
                 crate::motion::brand_mark(ui, r);
             }
-            ui.add(egui::Label::new(RichText::new(t).font(crate::theme::semibold(17.0)).color(TEXT_STRONG)).wrap().selectable(false));
+            ui.add(egui::Label::new(RichText::new(t).font(crate::theme::semibold(crate::theme::TITLE)).color(TEXT_STRONG)).wrap().selectable(false));
         });
     });
     ui.add_space(6.0);
@@ -754,7 +754,7 @@ fn check_badge(ui: &mut egui::Ui) {
 
 /// Heading above the list of installation changes.
 fn section(ui: &mut egui::Ui, t: &str) {
-    ui.add(egui::Label::new(RichText::new(t).font(crate::theme::semibold(14.0)).color(TEXT_STRONG)).selectable(false));
+    ui.add(egui::Label::new(RichText::new(t).font(crate::theme::semibold(crate::theme::BODY)).color(TEXT_STRONG)).selectable(false));
 }
 
 /// One thing installing gives, after an accent check mark.
@@ -781,7 +781,7 @@ fn hint(ui: &mut egui::Ui, t: &str) {
     let indent = ui.spacing().icon_width + ui.spacing().icon_spacing;
     ui.horizontal(|ui| {
         ui.add_space(indent);
-        ui.add(egui::Label::new(RichText::new(t).size(11.5).color(TEXT_DIM)).wrap().selectable(false));
+        ui.add(egui::Label::new(RichText::new(t).size(crate::theme::CAPTION).color(TEXT_DIM)).wrap().selectable(false));
     });
 }
 

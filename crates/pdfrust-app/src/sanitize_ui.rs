@@ -232,7 +232,7 @@ pub fn show(ctx: &egui::Context, d: &mut SanitizeDialog, dirty: bool, actions: &
     let r = modal(ctx, "pdfrust-sanitize-dialog", 480.0, |ui| {
         // The dialog's title (also its name for screen readers).
         let title = |ui: &mut egui::Ui, s: &str| {
-            ui.add(egui::Label::new(RichText::new(s).font(crate::theme::semibold(16.5)).color(TEXT)).wrap());
+            ui.add(egui::Label::new(RichText::new(s).font(crate::theme::semibold(crate::theme::TITLE)).color(TEXT)).wrap());
             crate::a11y::dialog_title(ui, s);
         };
         match &d.stage {
@@ -299,12 +299,12 @@ pub fn show(ctx: &egui::Context, d: &mut SanitizeDialog, dirty: bool, actions: &
                             _ => None,
                         };
                         if let Some(n) = note {
-                            ui.indent(("note", f.category as u8), |ui| ui.label(RichText::new(n).size(11.5).color(TEXT_DIM)));
+                            ui.indent(("note", f.category as u8), |ui| ui.label(RichText::new(n).size(crate::theme::CAPTION).color(TEXT_DIM)));
                         }
                         if d.open.contains(&f.category) {
                             ui.indent(("details", f.category as u8), |ui| {
                                 for x in &f.details {
-                                    ui.label(RichText::new(x).size(11.5).color(TEXT_DIM));
+                                    ui.label(RichText::new(x).size(crate::theme::CAPTION).color(TEXT_DIM));
                                 }
                             });
                         }
@@ -361,7 +361,7 @@ pub fn show(ctx: &egui::Context, d: &mut SanitizeDialog, dirty: bool, actions: &
                 });
             }
             Stage::Failed(msg) => {
-                ui.add(egui::Label::new(RichText::new(T::FailedTitle.get()).font(crate::theme::semibold(16.5)).color(*DANGER)).wrap());
+                ui.add(egui::Label::new(RichText::new(T::FailedTitle.get()).font(crate::theme::semibold(crate::theme::TITLE)).color(*DANGER)).wrap());
                 crate::a11y::dialog_title(ui, T::FailedTitle.get());
                 dim(ui, msg);
                 dim(ui, crate::redact_ui::T::OriginalSafe.get());

@@ -309,7 +309,7 @@ impl Organizer {
                     Some(m) => format!("{n}  \u{b7}  {m}"),
                     None => n,
                 };
-                ui.painter().text(status.left_center() + Vec2::new(14.0, 0.0), Align2::LEFT_CENTER, text, FontId::proportional(12.0), *TEXT_DIM);
+                ui.painter().text(status.left_center() + Vec2::new(14.0, 0.0), Align2::LEFT_CENTER, text, FontId::proportional(crate::theme::LABEL), *TEXT_DIM);
             });
         if self.sub.is_none() && self.done.is_none() && self.flow.idle() && self.flow.error.is_none() {
             self.keys(ctx, wake, clip, &mut exit);
@@ -369,7 +369,7 @@ impl Organizer {
                 }
                 ui.add_space(12.0);
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    ui.add(egui::Label::new(RichText::new(T::Title.fill(&[&toolkit::file_name(&doc.path)])).size(15.0).color(*TEXT)).selectable(false).truncate());
+                    ui.add(egui::Label::new(RichText::new(T::Title.fill(&[&toolkit::file_name(&doc.path)])).size(crate::theme::SUBTITLE).color(*TEXT)).selectable(false).truncate());
                 });
             });
             ui.add_space(2.0);
@@ -719,7 +719,7 @@ impl Organizer {
                         p.rect_filled(img, CornerRadius::ZERO, *PLACEHOLDER);
                         if it.src != 0 && !self.model.sources[it.src].temp {
                             let name = toolkit::file_name(&self.model.sources[it.src].path);
-                            p.text(img.center(), Align2::CENTER_CENTER, T::Placeholder.fill(&[&name, &(it.page + 1)]), FontId::proportional(10.5), *TEXT_DIM);
+                            p.text(img.center(), Align2::CENTER_CENTER, T::Placeholder.fill(&[&name, &(it.page + 1)]), FontId::proportional(crate::theme::CAPTION), *TEXT_DIM);
                         }
                     }
                 }
@@ -731,10 +731,10 @@ impl Organizer {
                 if it.rotate != 0 {
                     let badge = Rect::from_min_size(img.right_top() + Vec2::new(-30.0, 4.0), Vec2::new(26.0, 15.0));
                     p.rect_filled(badge, CornerRadius::same(3), *ACCENT);
-                    p.text(badge.center(), Align2::CENTER_CENTER, format!("{}°", it.rotate), FontId::proportional(9.5), *crate::theme::ON_ACCENT);
+                    p.text(badge.center(), Align2::CENTER_CENTER, format!("{}°", it.rotate), FontId::proportional(crate::theme::CAPTION), *crate::theme::ON_ACCENT);
                 }
                 let num_y = boxr.bottom() + 6.0;
-                p.text(Pos2::new(cell.center().x, num_y), Align2::CENTER_TOP, i + 1, FontId::proportional(12.0), if selected { *TEXT } else { *TEXT_DIM });
+                p.text(Pos2::new(cell.center().x, num_y), Align2::CENTER_TOP, i + 1, FontId::proportional(crate::theme::LABEL), if selected { *TEXT } else { *TEXT_DIM });
                 let from = if it.src == 0 {
                     let l = if label.is_empty() { (it.page + 1).to_string() } else { label };
                     (l != (i + 1).to_string()).then_some(l)
@@ -745,7 +745,7 @@ impl Organizer {
                     Some(format!("{} \u{b7} {}", toolkit::stem(&self.model.sources[it.src].path), it.page + 1))
                 };
                 if let Some(f) = from {
-                    p.text(Pos2::new(cell.center().x, num_y + 15.0), Align2::CENTER_TOP, f, FontId::proportional(10.0), *TEXT_DIM);
+                    p.text(Pos2::new(cell.center().x, num_y + 15.0), Align2::CENTER_TOP, f, FontId::proportional(crate::theme::CAPTION), *TEXT_DIM);
                 }
             }
             // The insertion mark and the rubber band.

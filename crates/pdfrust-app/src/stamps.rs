@@ -259,7 +259,7 @@ pub fn pad(ctx: &egui::Context, pad: &mut Pad, frame: egui::Frame, act: &mut dyn
     let r = egui::Modal::new(egui::Id::unique("pdfrust-signature-pad")).frame(frame).show(ctx, |ui| {
         ui.set_width(PAD.x);
         ui.spacing_mut().item_spacing.y = 6.0;
-        ui.label(RichText::new(T::SigPadTitle.get()).size(16.0).color(*TEXT));
+        ui.label(RichText::new(T::SigPadTitle.get()).size(crate::theme::SUBTITLE).color(*TEXT));
         ui.label(RichText::new(T::SigPadHint.get()).color(*TEXT_DIM));
         let (rect, resp) = ui.allocate_exact_size(PAD, Sense::drag());
         let p = ui.painter_at(rect);
@@ -267,7 +267,7 @@ pub fn pad(ctx: &egui::Context, pad: &mut Pad, frame: egui::Frame, act: &mut dyn
         p.rect_stroke(rect, CornerRadius::same(6), Stroke::new(1.0, crate::theme::POPUP_EDGE), StrokeKind::Inside);
         let base = rect.bottom() - 34.0;
         p.line_segment([egui::pos2(rect.left() + 24.0, base), egui::pos2(rect.right() - 24.0, base)], Stroke::new(1.0, Color32::from_gray(200)));
-        p.text(egui::pos2(rect.left() + 14.0, base - 2.0), egui::Align2::LEFT_BOTTOM, "×", FontId::proportional(14.0), Color32::from_gray(170));
+        p.text(egui::pos2(rect.left() + 14.0, base - 2.0), egui::Align2::LEFT_BOTTOM, "×", FontId::proportional(crate::theme::BODY), Color32::from_gray(170));
         if let Some(pos) = resp.interact_pointer_pos() {
             let q = [pos.x - rect.left(), pos.y - rect.top()];
             if resp.drag_started() || pad.strokes.is_empty() {
@@ -312,7 +312,7 @@ pub fn pad(ctx: &egui::Context, pad: &mut Pad, frame: egui::Frame, act: &mut dyn
             });
         });
         if !kept() {
-            ui.label(RichText::new(T::SigNotKept.get()).size(11.5).color(*TEXT_DIM));
+            ui.label(RichText::new(T::SigNotKept.get()).size(crate::theme::CAPTION).color(*TEXT_DIM));
         }
         answer
     });
@@ -336,7 +336,7 @@ pub fn paint_signature(p: &egui::Painter, rect: egui::Rect, s: &SignatureBlob, c
             }
         }
         SignatureBlob::Image(_) => {
-            p.text(rect.center(), egui::Align2::CENTER_CENTER, T::SigImage.get(), FontId::proportional(12.0), color);
+            p.text(rect.center(), egui::Align2::CENTER_CENTER, T::SigImage.get(), FontId::proportional(crate::theme::LABEL), color);
         }
     }
 }
@@ -374,7 +374,7 @@ pub fn signature_menu(ui: &mut egui::Ui, list: &[SignatureBlob], current: Option
         ui.close();
     }
     if !kept() {
-        ui.label(RichText::new(T::SigNotKept.get()).size(11.5).color(*TEXT_DIM));
+        ui.label(RichText::new(T::SigNotKept.get()).size(crate::theme::CAPTION).color(*TEXT_DIM));
     }
 }
 
@@ -382,7 +382,7 @@ pub fn signature_menu(ui: &mut egui::Ui, list: &[SignatureBlob], current: Option
 fn paint_stamp(p: &egui::Painter, rect: egui::Rect, n: StampName) {
     let c = crate::annot_props::color32(n.color());
     p.rect_stroke(rect.shrink(1.0), CornerRadius::same(4), Stroke::new(1.4, c), StrokeKind::Inside);
-    p.text(rect.center(), egui::Align2::CENTER_CENTER, label(n).to_uppercase(), FontId::proportional(10.5), c);
+    p.text(rect.center(), egui::Align2::CENTER_CENTER, label(n).to_uppercase(), FontId::proportional(crate::theme::CAPTION), c);
 }
 
 /// The stamp flyout.

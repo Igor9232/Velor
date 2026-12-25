@@ -1,5 +1,6 @@
 //! Main window layout, workspace tools, document navigation and overlays.
 
+pub(crate) mod covers;
 mod dock;
 mod header;
 mod welcome;
@@ -20,7 +21,7 @@ use crate::motion;
 use crate::recent::Entry;
 use crate::theme::{
     ACCENT, ACCENT_SOFT, CARD_BG, CARD_EDGE, CHROME_BG, CHROME_EDGE, DANGER, DROP_FILL, HOVER, HOVER_EDGE, PAGE_EDGE, PLACEHOLDER, POPUP_BG,
-    POPUP_EDGE, PRESSED, RADIUS, RADIUS_LG, RADIUS_SM, RAIL_W, RIBBON_H, SIDEBAR_W, STATUSBAR_H, SUB_RIBBON_H, SURFACE_BG, TEXT, TEXT_DIM,
+    POPUP_EDGE, PRESSED, RADIUS, RADIUS_LG, RADIUS_SM, RIBBON_H, SIDEBAR_W, STATUSBAR_H, SUB_RIBBON_H, SURFACE_BG, TEXT, TEXT_DIM,
     TEXT_STRONG, THUMB_DRAGGED, THUMB_HOVERED, THUMB_IDLE, TOOLBAR_H,
 };
 use crate::thumbs::Thumbs;
@@ -554,6 +555,9 @@ impl Ui {
         }
 
         let bare = has_doc && crate::present::chrome_hidden();
+        if has_doc {
+            covers::release(ui.ctx());
+        }
 
         // ── Header ──────────────────────────
         let mut top_bottom = 0.0_f32;
@@ -562,11 +566,14 @@ impl Ui {
                 .exact_size(TOOLBAR_H)
                 .resizable(false)
                 .show_separator_line(false)
-                .frame(Frame::new().fill(*CHROME_BG).inner_margin(Margin::symmetric(10, 0)))
+                .frame(Frame::new().fill(*CHROME_BG).inner_margin(Margin::symmetric(8, 0)))
                 .show(ui, |ui| self.header_bar(ui, inp, has_doc, actions));
             let b = r.response.rect;
             top_bottom = b.bottom();
-            ui.painter().line_segment([b.left_bottom(), b.right_bottom()], Stroke::new(1.0, *CHROME_EDGE));
+            // The tab strip, when there is one, continues the header.
+            if inp.tabs.is_none() {
+                ui.painter().line_segment([b.left_bottom(), b.right_bottom()], Stroke::new(1.0, *CHROME_EDGE));
+            }
         }
 
         // ── Zone 4: Document Tab Strip + Signatures Banner ──────────────────
@@ -581,17 +588,6 @@ impl Ui {
         if has_doc && crate::sig_panel::take_show_request(inp.doc.map(|d| d.path.as_path()), inp.signatures) {
             self.sidebar = true;
             self.side_tab = crate::nav::SideTab::Signatures;
-        }
-
-        // Put the tool switcher outside the document's coordinate system.
-        if has_doc && self.toolbar && !bare {
-            let width = if ui.available_width() < 740. { 56. } else { RAIL_W };
-            egui::Panel::left("workspaces")
-                .exact_size(width)
-                .resizable(false)
-                .show_separator_line(false)
-                .frame(Frame::new().fill(*CHROME_BG).inner_margin(Margin::symmetric(6, 9)))
-                .show(ui, |ui| self.workspaces(ui, inp, actions));
         }
 
         // ── Contextual tools ───────
@@ -612,7 +608,11 @@ impl Ui {
                         ui.multiply_opacity(reveal);
                         let mut rect = ui.max_rect();
                         rect.max.y = rect.min.y + RIBBON_H;
-                        rect = rect.translate(vec2(10. * (1. - reveal), -RIBBON_H * (1. - rib_t) * 0.45));
+                        // The tools come from the side their mode is on.
+                        let at = f32::from(self.ribbon_tab as u8);
+                        let from = motion::anim_f32(ui, Id::unique("ribbon-side"), at, motion::PANEL_S);
+                        let slide = 28. * (at - from).clamp(-1., 1.);
+                        rect = rect.translate(vec2(slide, -RIBBON_H * (1. - rib_t) * 0.45));
                         let mut tools = ui.new_child(UiBuilder::new().max_rect(rect));
                         tools.set_clip_rect(ui.max_rect().intersect(ui.clip_rect()));
                         if rib_t < 0.92 {
@@ -689,7 +689,7 @@ impl Ui {
                     .exact_size(side_w)
                     .resizable(false)
                     .show_separator_line(false)
-                    .frame(Frame::new().fill(*SURFACE_BG))
+                    .frame(Frame::new().fill(*CHROME_BG))
                     .show(ui, |ui| {
                         if side_t < 0.99 {
                             ui.multiply_opacity(side_t);
@@ -721,7 +721,7 @@ impl Ui {
                 .resizable(false)
                 .show_separator_line(false)
                 .frame(Frame::new().fill(fill))
-                .show(ui, |ui| self.scrollbar(ui, vp, inp.now));
+                .show(ui, |ui| self.scrollbar(ui, vp, inp.thumbs, inp.now));
             let (track, thumb_color) = r.inner;
             out.scrollbar = Some(ScrollbarOut { panel: r.response.rect, track, thumb_color });
         }
@@ -747,7 +747,7 @@ impl Ui {
                     p.line(pts, Stroke::new(2.5, *ACCENT));
                     ui.ctx().request_repaint();
                 }
-                p.text(centre, Align2::CENTER_CENTER, T::Opening.fill(&[name]), FontId::proportional(14.0), *TEXT_DIM);
+                p.text(centre, Align2::CENTER_CENTER, T::Opening.fill(&[name]), FontId::proportional(crate::theme::BODY), *TEXT_DIM);
             }
             DocStatus::Error { name, message } => error_card(ui, rect, name, message),
             DocStatus::Ready { .. } => {}
@@ -766,7 +766,7 @@ impl Ui {
             );
             let prompt = Rect::from_center_size(centre, vec2(235., 58.));
             painter.rect_filled(prompt, 16, *CHROME_BG);
-            painter.text(centre, Align2::CENTER_CENTER, T::DropToOpen.get(), crate::theme::semibold(18.0), *ACCENT);
+            painter.text(centre, Align2::CENTER_CENTER, T::DropToOpen.get(), crate::theme::semibold(crate::theme::TITLE), *ACCENT);
         }
 
         // ── Zone 9: Overlays & Dialogs ──────────────────────────────────────
@@ -836,7 +836,7 @@ impl Ui {
 
     fn ribbon_annotate(&mut self, ui: &mut egui::Ui, inp: &UiInput, editor: Option<&mut crate::edit::Editor>, actions: &mut Vec<UiAction>) {
         if let Some(why) = inp.edit.annotate_denied {
-            ui.add(egui::Label::new(RichText::new(why).size(12.5).color(TEXT_DIM)).selectable(false));
+            ui.add(egui::Label::new(RichText::new(why).size(crate::theme::LABEL).color(TEXT_DIM)).selectable(false));
             return;
         }
         if let Some(ed) = editor {
@@ -845,7 +845,7 @@ impl Ui {
                 return;
             }
         }
-        ui.add(egui::Label::new(RichText::new(crate::edit::text::T::MenuAnnotate.get()).size(12.5).color(TEXT_DIM)).selectable(false));
+        ui.add(egui::Label::new(RichText::new(crate::edit::text::T::MenuAnnotate.get()).size(crate::theme::LABEL).color(TEXT_DIM)).selectable(false));
     }
 
     fn ribbon_edit(&mut self, ui: &mut egui::Ui, inp: &UiInput, actions: &mut Vec<UiAction>) {
@@ -1264,7 +1264,7 @@ impl Ui {
     fn side_panel(&mut self, ui: &mut egui::Ui, inp: &UiInput, vp: &mut Viewport, actions: &mut Vec<UiAction>) {
         let results = self.search_open && inp.search.active;
         let extra = crate::docextras_ui::side_tabs(inp.extras);
-        use crate::nav::{tab_icon, tab_tip, tab_title, SideTab};
+        use crate::nav::{tab_title, SideTab};
         let mut tabs = vec![SideTab::Pages, SideTab::Outline, SideTab::Comments];
         if results {
             tabs.push(SideTab::Results);
@@ -1282,47 +1282,54 @@ impl Ui {
             tabs.push(SideTab::Tags);
         }
 
-        ui.spacing_mut().item_spacing.y = 4.;
-        ui.add_space(5.);
-        ui.horizontal_wrapped(|ui| {
-            ui.add_space(6.);
-            ui.spacing_mut().item_spacing = vec2(3., 3.);
-            for t in tabs {
-                let title = tab_title(t);
-                let tip = tab_tip(t).map_or_else(|| title.to_owned(), |s| format!("{title} · {s}"));
-                let active = self.side_tab == t;
-                let r = motion::icon_btn(ui, tab_icon(t), Vec2::splat(35.), active, &tip);
-                if r.clicked() {
-                    self.side_tab = t;
-                    self.thumb_follow = None;
+        // Up to four tabs fit beside the close button, the current one with
+        // its name. More of them wrap, and the name gets a line of its own.
+        let named = tabs.len() <= 4;
+        ui.spacing_mut().item_spacing.y = 0.;
+        ui.add_space(7.);
+        ui.horizontal_top(|ui| {
+            ui.add_space(8.);
+            let room = ui.available_width() - if named { 40. } else { 8. };
+            ui.allocate_ui_with_layout(vec2(room, 32.), Layout::left_to_right(Align::Min).with_main_wrap(true), |ui| {
+                ui.set_min_width(room);
+                ui.spacing_mut().item_spacing = vec2(2., 2.);
+                for t in tabs {
+                    if side_tab(ui, t, self.side_tab == t, named).clicked() {
+                        self.side_tab = t;
+                        self.thumb_follow = None;
+                    }
                 }
+            });
+            if named {
+                self.close_panel_button(ui);
             }
         });
         let fade = motion::fade_in(ui, Id::unique(("panel", self.side_tab as u8)));
         ui.multiply_opacity(fade);
-        // Panel title and contextual actions.
-        let header_r = ui
-            .allocate_ui_with_layout(Vec2::new(ui.available_width(), 44.0), Layout::left_to_right(Align::Center), |ui| {
+        let outline = self.side_tab == SideTab::Outline;
+        if !named || outline {
+            ui.allocate_ui_with_layout(Vec2::new(ui.available_width(), 34.0), Layout::left_to_right(Align::Center), |ui| {
                 ui.add_space(12.0);
-                ui.add(
-                    egui::Label::new(RichText::new(crate::nav::tab_title(self.side_tab)).font(crate::theme::semibold(15.0)).color(TEXT_STRONG))
-                        .selectable(false),
-                );
+                if !named {
+                    ui.add(
+                        egui::Label::new(RichText::new(tab_title(self.side_tab)).font(crate::theme::semibold(crate::theme::BODY)).color(TEXT_STRONG))
+                            .selectable(false),
+                    );
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.add_space(8.0);
-                    if motion::icon_btn(ui, Icon::Close, Vec2::splat(24.0), false, T::TipClosePanel.get()).clicked() {
-                        self.sidebar = false;
+                    ui.add_space(6.0);
+                    if !named {
+                        self.close_panel_button(ui);
                     }
-                    if self.side_tab == crate::nav::SideTab::Outline
-                        && motion::icon_btn(ui, Icon::EditText, Vec2::splat(24.0), false, crate::bookmark_editor::text::T::Menu.get()).clicked()
-                    {
+                    let edit = crate::bookmark_editor::text::T::Menu.get();
+                    if outline && motion::icon_btn(ui, Icon::EditText, Vec2::splat(28.0), false, edit).clicked() {
                         actions.push(UiAction::PageTool(crate::pagetools::Tool::Bookmarks));
                     }
                 });
-            })
-            .response
-            .rect;
-        ui.painter().line_segment([header_r.left_bottom(), header_r.right_bottom()], Stroke::new(1.0, *CHROME_EDGE));
+            });
+        }
+        ui.add_space(6.);
+        ui.spacing_mut().item_spacing.y = 4.;
 
         match self.side_tab {
             crate::nav::SideTab::Pages => self.thumbnails(ui, inp, vp),
@@ -1357,6 +1364,12 @@ impl Ui {
                 }
                 actions.extend(x_actions.into_iter().map(UiAction::Extras));
             }
+        }
+    }
+
+    fn close_panel_button(&mut self, ui: &mut egui::Ui) {
+        if motion::icon_btn(ui, Icon::Close, Vec2::splat(32.0), false, T::TipClosePanel.get()).clicked() {
+            self.sidebar = false;
         }
     }
 
@@ -1448,7 +1461,7 @@ impl Ui {
                 let label_text = crate::docextras_ui::page_label(inp, i);
                 let label_y = cell.top() + 12. + thumb_box.y + 16.;
                 let ink = motion::mix(TEXT_DIM, ACCENT, selection);
-                let g = p.layout_no_wrap(label_text, crate::theme::semibold(12.), ink);
+                let g = p.layout_no_wrap(label_text, crate::theme::semibold(crate::theme::LABEL), ink);
                 let bounds = Rect::from_center_size(egui::pos2(cell.center().x, label_y), vec2(g.size().x + 18., 20.));
                 p.rect_filled(bounds, 7, ACCENT_SOFT.gamma_multiply(selection));
                 p.galley(bounds.center() - g.size() * 0.5, g, ink);
@@ -1499,7 +1512,7 @@ impl Ui {
                             TextEdit::singleline(&mut self.search_text)
                                 .id(id)
                                 .desired_width(if width < 380.0 { width - 32.0 } else { width - 285.0 })
-                                .font(FontId::proportional(14.0))
+                                .font(FontId::proportional(crate::theme::BODY))
                                 .frame(Frame::NONE)
                                 .margin(Margin::symmetric(3, 5))
                                 .hint_text(T::SearchHint.get()),
@@ -1526,7 +1539,7 @@ impl Ui {
 
                         let (label, color) = search_label(&st, self.search_text.trim().is_empty());
                         let (lr, _) = ui.allocate_exact_size(Vec2::new(88.0, 28.0), Sense::hover());
-                        ui.painter().text(lr.center(), Align2::CENTER_CENTER, label, FontId::proportional(12.0), color);
+                        ui.painter().text(lr.center(), Align2::CENTER_CENTER, label, FontId::proportional(crate::theme::LABEL), color);
 
                         motion::v_divider(ui, 18.0, 2.0);
 
@@ -1561,7 +1574,7 @@ impl Ui {
                     if let Some(e) = inp.search_error.filter(|_| self.search_opts.regex) {
                         let first = e.lines().rev().find(|l| l.trim_start().starts_with("error:")).unwrap_or(e).trim();
                         let first = first.strip_prefix("error:").unwrap_or(first).trim();
-                        ui.add(egui::Label::new(RichText::new(T::SearchBadRegex.fill(&[&first])).size(11.5).color(*DANGER)).wrap());
+                        ui.add(egui::Label::new(RichText::new(T::SearchBadRegex.fill(&[&first])).size(crate::theme::CAPTION).color(*DANGER)).wrap());
                     }
                     crate::ocr_ui::search_offer(ui, &st, actions);
                     if self.search_options_open {
@@ -1618,7 +1631,7 @@ impl Ui {
                 let mut close_x = false;
                 crate::a11y::dialog_title(ui, title);
                 ui.horizontal(|ui| {
-                    ui.add(egui::Label::new(RichText::new(title).font(crate::theme::semibold(17.0)).color(TEXT_STRONG)).selectable(false));
+                    ui.add(egui::Label::new(RichText::new(title).font(crate::theme::semibold(crate::theme::TITLE)).color(TEXT_STRONG)).selectable(false));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if motion::icon_btn(ui, Icon::Close, Vec2::splat(28.0), false, T::Close.get()).clicked() {
                             close_x = true;
@@ -1644,7 +1657,7 @@ impl Ui {
                                         .inner_margin(Margin::symmetric(7, 3))
                                         .show(ui, |ui| {
                                             ui.add(
-                                                egui::Label::new(RichText::new(keys).font(crate::theme::semibold(11.5)).color(TEXT_STRONG))
+                                                egui::Label::new(RichText::new(keys).font(crate::theme::semibold(crate::theme::CAPTION)).color(TEXT_STRONG))
                                                     .selectable(false),
                                             );
                                         });
@@ -1670,7 +1683,7 @@ impl Ui {
 
     // ------------------------------------------------------------ scrollbar
 
-    fn scrollbar(&mut self, ui: &mut egui::Ui, vp: &mut Viewport, now: f64) -> (Rect, Color32) {
+    fn scrollbar(&mut self, ui: &mut egui::Ui, vp: &mut Viewport, thumbs: &Thumbs, now: f64) -> (Rect, Color32) {
         let track = ui.available_rect_before_wrap();
         let resp = ui.allocate_rect(track, Sense::click_and_drag());
         crate::a11y::scrollbar(&resp, 0.0);
@@ -1710,7 +1723,7 @@ impl Ui {
         }
         if self.scrollbar_grab.is_some() {
             if let Some(p) = vp.current_page() {
-                page_pill(ui.ctx(), track, thumb, p + 1, vp.page_count());
+                page_pill(ui.ctx(), track, thumb, p, vp.page_count(), thumbs);
             }
         }
         (track, color)
@@ -1718,6 +1731,34 @@ impl Ui {
 }
 
 // ------------------------------------------------------------------- widgets
+
+/// A tab of the side panel: its icon, which opens to its name when chosen.
+fn side_tab(ui: &mut egui::Ui, tab: crate::nav::SideTab, active: bool, named: bool) -> egui::Response {
+    use crate::nav::{tab_icon, tab_tip, tab_title};
+    let title = tab_title(tab);
+    let open = motion::toggle_t(ui, Id::unique(("side-tab", tab as u8)), active);
+    let name = ui.painter().layout_no_wrap(title.to_owned(), crate::theme::semibold(crate::theme::BODY), Color32::PLACEHOLDER);
+    let extra = if named { (name.size().x + 8.) * open } else { 0. };
+    let (rect, r) = ui.allocate_exact_size(vec2(32. + extra, 32.), Sense::click());
+    if ui.is_rect_visible(rect) {
+        let f = motion::feedback(ui, &r, rect, false);
+        if open > 0.01 {
+            let mut plate = ui.painter().clone();
+            plate.multiply_opacity(open);
+            motion::raised(&plate, rect.shrink(1.), RADIUS);
+        }
+        let ink = motion::mix(mix(TEXT_DIM, TEXT, f.warmth), ACCENT, open);
+        icons::paint(ui.painter(), Rect::from_center_size(rect.left_center() + vec2(16., 0.), Vec2::splat(17. * f.scale)), tab_icon(tab), ink);
+        if extra > 1. {
+            let mut p = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+            p.multiply_opacity(open);
+            p.galley(rect.left_center() + vec2(31., -name.size().y * 0.5), name, *TEXT_STRONG);
+        }
+    }
+    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), active, title));
+    let tip = tab_tip(tab).map_or_else(|| title.to_owned(), |s| format!("{title} · {s}"));
+    r.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand)
+}
 
 /// A field that gets the focus has its whole text selected, so that typing
 /// replaces the value instead of adding to it.
@@ -1754,11 +1795,11 @@ pub(crate) const MENU_ROW_H: f32 = 30.0;
 const MENU_PAD_L: f32 = 12.0;
 const MENU_PAD_R: f32 = 10.0;
 const MENU_KEYS_GAP: f32 = 20.0;
-const MENU_ROW_RADIUS: u8 = 6;
+const MENU_ROW_RADIUS: u8 = 7;
 const MAIN_MENU_W: f32 = 276.0;
 const SECTION_S: f32 = 0.18;
 const HOVER_S: f32 = 0.08;
-const FADE_S: f32 = 0.11;
+const FADE_S: f32 = 0.16;
 const SECTION_GAP_ABOVE: f32 = 4.0;
 const SECTION_GAP_BELOW: f32 = 6.0;
 const TRAY_RADIUS: u8 = 7;
@@ -1865,7 +1906,17 @@ pub(crate) fn show_menu<R>(popup: Popup<'_>, add: impl FnOnce(&mut egui::Ui) -> 
         if fade < 1.0 {
             ui.multiply_opacity(fade);
         }
-        Frame::popup(ui.style()).show(ui, add).inner
+        let shown = Frame::popup(ui.style()).show(ui, add);
+        if fade < 1.0 {
+            // It grows out of the edge that faces its button.
+            let r = shown.response.rect;
+            let below = r.center().y < ui.ctx().content_rect().center().y;
+            let hinge = if below { r.center_top() } else { r.center_bottom() }.to_vec2();
+            let scale = 0.96 + 0.04 * fade;
+            let grow = egui::emath::TSTransform::new(hinge * (1.0 - scale), scale);
+            ui.ctx().transform_layer_shapes_after_rounding(ui.layer_id(), grow);
+        }
+        shown.inner
     })
 }
 
@@ -1926,10 +1977,6 @@ fn paint_row(p: &egui::Painter, rect: Rect, hover: f32, pressed: bool, checked: 
     };
     if fill.a() > 0 || stroke != Stroke::NONE {
         p.rect(rect, CornerRadius::same(MENU_ROW_RADIUS), fill, stroke, StrokeKind::Inside);
-    }
-    if checked {
-        let bar = Rect::from_center_size(egui::pos2(rect.left() + 4.25, rect.center().y), Vec2::new(2.5, 14.0));
-        p.rect_filled(bar, CornerRadius::same(1), *ACCENT);
     }
 }
 
@@ -2125,8 +2172,8 @@ fn display_name(path: &std::path::Path) -> String {
 fn error_card(ui: &mut egui::Ui, rect: Rect, name: &str, message: &str) {
     let painter = ui.painter_at(rect);
     let w = (rect.width() - 48.0).clamp(120.0, 520.0);
-    let body = painter.layout(message.to_owned(), FontId::proportional(13.0), *TEXT_DIM, w - 44.0);
-    let title = painter.layout(T::CouldNotOpen.fill(&[&name]), crate::theme::semibold(16.0), *DANGER, w - 44.0);
+    let body = painter.layout(message.to_owned(), FontId::proportional(crate::theme::BODY), *TEXT_DIM, w - 44.0);
+    let title = painter.layout(T::CouldNotOpen.fill(&[&name]), crate::theme::semibold(crate::theme::SUBTITLE), *DANGER, w - 44.0);
     let h = title.size().y + 10.0 + body.size().y + 44.0;
     let card = Rect::from_center_size(rect.center(), Vec2::new(w, h));
     painter.rect(card, CornerRadius::same(12), *CARD_BG, Stroke::new(1.0, *CARD_EDGE), StrokeKind::Inside);
@@ -2135,7 +2182,7 @@ fn error_card(ui: &mut egui::Ui, rect: Rect, name: &str, message: &str) {
     painter.galley(p, title, *DANGER);
     p.y += th + 10.0;
     painter.galley(p, body, *TEXT_DIM);
-    painter.text(card.center_bottom() + Vec2::new(0.0, 22.0), Align2::CENTER_CENTER, T::ErrorHint.get(), FontId::proportional(12.5), *TEXT_DIM);
+    painter.text(card.center_bottom() + Vec2::new(0.0, 22.0), Align2::CENTER_CENTER, T::ErrorHint.get(), FontId::proportional(crate::theme::LABEL), *TEXT_DIM);
 }
 
 fn results_panel(ui: &mut egui::Ui, inp: &UiInput, actions: &mut Vec<UiAction>) {
@@ -2144,7 +2191,7 @@ fn results_panel(ui: &mut egui::Ui, inp: &UiInput, actions: &mut Vec<UiAction>) 
     if hits.is_empty() {
         let (msg, color) = search_label(&inp.search, false);
         let r = ui.available_rect_before_wrap();
-        ui.painter().text(egui::pos2(r.center().x, r.top() + 28.0), Align2::CENTER_CENTER, msg, FontId::proportional(12.5), color);
+        ui.painter().text(egui::pos2(r.center().x, r.top() + 28.0), Align2::CENTER_CENTER, msg, FontId::proportional(crate::theme::LABEL), color);
         return;
     }
     ui.spacing_mut().item_spacing.y = 0.0;
@@ -2170,8 +2217,6 @@ fn results_panel(ui: &mut egui::Ui, inp: &UiInput, actions: &mut Vec<UiAction>) 
             let bg = cell.shrink2(Vec2::new(8.0, 2.0));
             if is_cur {
                 p.rect_filled(bg, CornerRadius::same(RADIUS), *ACCENT_SOFT);
-                let pill = Rect::from_center_size(Pos2::new(bg.left() + 2.5, bg.center().y), Vec2::new(2.5, 20.0));
-                p.rect_filled(pill, CornerRadius::same(1), *ACCENT);
             } else if hover > 0.01 {
                 p.rect_filled(bg, CornerRadius::same(RADIUS), HOVER.gamma_multiply(hover));
             }
@@ -2180,14 +2225,14 @@ fn results_panel(ui: &mut egui::Ui, inp: &UiInput, actions: &mut Vec<UiAction>) 
                 inner.left_top(),
                 Align2::LEFT_TOP,
                 crate::docextras_ui::page_name(inp, hit.page as usize),
-                crate::theme::semibold(10.5),
+                crate::theme::semibold(crate::theme::CAPTION),
                 if is_cur { *ACCENT } else { *TEXT_DIM },
             );
             if let Some(s) = &hit.snippet {
                 let mut job = egui::text::LayoutJob::default();
                 job.wrap.max_width = inner.width();
                 job.wrap.max_rows = 2;
-                let font = FontId::proportional(12.0);
+                let font = FontId::proportional(crate::theme::LABEL);
                 let byte = |c: usize| s.text.char_indices().nth(c).map_or(s.text.len(), |(b, _)| b);
                 let (a, b) = (byte(s.highlight.start), byte(s.highlight.end));
                 let plain = egui::TextFormat { font_id: font.clone(), color: *TEXT, ..Default::default() };
@@ -2218,14 +2263,32 @@ fn human_bytes(b: u64) -> String {
     crate::l10n::bytes(b)
 }
 
-fn page_pill(ctx: &egui::Context, track: Rect, thumb: Rect, page: usize, count: usize) {
+/// Beside the scrollbar while it is dragged: the page it has reached.
+fn page_pill(ctx: &egui::Context, track: Rect, thumb: Rect, page: usize, count: usize, thumbs: &Thumbs) {
+    const PICTURE: f32 = 132.0;
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Tooltip, Id::unique("page-pill")));
-    let text = painter.layout_no_wrap(format!("{page} / {count}"), crate::theme::semibold(12.0), *TEXT_STRONG);
-    let size = text.size() + Vec2::new(20.0, 12.0);
-    let y = thumb.center().y.clamp(track.top() + size.y * 0.5, track.bottom() - size.y * 0.5);
+    let text = painter.layout_no_wrap(format!("{} / {count}", page + 1), crate::theme::semibold(crate::theme::LABEL), *TEXT_STRONG);
+    thumbs.want(page as u32);
+    let picture = thumbs.get(page as u32);
+    if picture.is_none() {
+        // It is being made: look again.
+        ctx.request_repaint_after(std::time::Duration::from_millis(40));
+    }
+    let image = picture.map_or(Vec2::ZERO, |t| t.size_vec2() * (PICTURE / t.size_vec2().max_elem()));
+    let gap = if picture.is_some() { 8.0 } else { 0.0 };
+    let size = Vec2::new(image.x.max(text.size().x) + 20.0, image.y + gap + text.size().y + 16.0);
+    let top = track.top() + size.y * 0.5 + 4.0;
+    let y = thumb.center().y.clamp(top, (track.bottom() - size.y * 0.5 - 4.0).max(top));
     let rect = Rect::from_center_size(egui::pos2(track.left() - 10.0 - size.x * 0.5, y), size);
-    painter.rect(rect, CornerRadius::same(RADIUS), *POPUP_BG, Stroke::new(1.0, *POPUP_EDGE), StrokeKind::Inside);
-    painter.galley(rect.min + Vec2::new(10.0, 6.0), text, *TEXT_STRONG);
+    painter.add(ctx.global_style().visuals.popup_shadow.as_shape(rect, CornerRadius::same(RADIUS_LG)));
+    painter.rect(rect, CornerRadius::same(RADIUS_LG), *POPUP_BG, Stroke::new(1.0, *POPUP_EDGE), StrokeKind::Inside);
+    if let Some(t) = picture {
+        let r = Rect::from_min_size(egui::pos2(rect.center().x - image.x * 0.5, rect.top() + 10.0), image);
+        painter.image(t.id(), r, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+        painter.rect_stroke(r, 1, Stroke::new(1.0, *PAGE_EDGE), StrokeKind::Outside);
+    }
+    let at = egui::pos2(rect.center().x - text.size().x * 0.5, rect.bottom() - 7.0 - text.size().y);
+    painter.galley(at, text, *TEXT_STRONG);
 }
 
 fn hud_overlay(ctx: &egui::Context, rect: Rect, h: &HudInfo, vp: &Viewport, text: &mut String) {

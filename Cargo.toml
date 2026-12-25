@@ -66,6 +66,10 @@ png = "0.18"
 hayro-interpret = { path = "vendor/hayro-interpret" }
 hayro-syntax = { path = "vendor/hayro-syntax" }
 hayro-font = { path = "vendor/hayro-font" }
+# vello 0.12.0 with one addition: smaller fixed GPU buffers for light scenes.
+vello = { path = "vendor/vello" }
+# wgpu-hal 30.0.2 with one addition: DirectX 12 shaders kept on disk.
+wgpu-hal = { path = "vendor/wgpu-hal" }
 
 # Dependencies are compiled optimized even in dev builds: an unoptimized PDF
 # interpreter / encoder is too slow to judge smoothness.
@@ -107,6 +111,17 @@ opt-level = "s"
 lto = "fat"
 codegen-units = 1
 panic = "unwind"
+
+# The largest part of the program, and none of it per-pixel work: the
+# interface, annotations and forms, signatures, text recognition's glue.
+[profile.dist.package.pdfrust-app]
+opt-level = "z"
+[profile.dist.package.pdfrust-annot]
+opt-level = "z"
+[profile.dist.package.pdfrust-sign]
+opt-level = "z"
+[profile.dist.package.pdfrust-ocr]
+opt-level = "z"
 
 # PDF parsing, interpretation, fonts, cmaps, CCITT / JBIG2 / JPEG 2000.
 [profile.dist.package.hayro-syntax]

@@ -333,7 +333,7 @@ pub fn take_report(path: &Path) -> Option<(String, Vec<String>)> {
 
 /// The dialog's title (also its name for screen readers).
 fn heading(ui: &mut egui::Ui, s: &str, color: Color32) {
-    ui.add(egui::Label::new(RichText::new(s).font(crate::theme::semibold(16.5)).color(color)).wrap());
+    ui.add(egui::Label::new(RichText::new(s).font(crate::theme::semibold(crate::theme::TITLE)).color(color)).wrap());
     crate::a11y::dialog_title(ui, s);
     ui.add_space(2.0);
 }
@@ -372,7 +372,7 @@ pub fn primary(ui: &mut egui::Ui, label: &str, enabled: bool, danger: bool) -> b
     let fill = if danger { *DANGER_FILL } else { *ACCENT_FILL };
     let r = ui.add_enabled(
         enabled,
-        Button::new(RichText::new(label).font(crate::theme::semibold(13.0)).color(ON_ACCENT_FILL))
+        Button::new(RichText::new(label).font(crate::theme::semibold(crate::theme::BODY)).color(ON_ACCENT_FILL))
             .fill(fill)
             .stroke(Stroke::NONE)
             .corner_radius(CornerRadius::same(RADIUS))
@@ -432,7 +432,7 @@ pub fn show(ctx: &egui::Context, d: &mut RedactDialog, actions: &mut Vec<UiActio
                 } else {
                     let total: usize = d.per_page.iter().map(|p| p.1).sum();
                     ui.label(RichText::new(T::Marks.fill(&[&total, &d.per_page.len()])).color(TEXT).strong());
-                    ui.add(egui::Label::new(RichText::new(per_page_text(&d.per_page)).size(12.0).color(TEXT_DIM)).wrap());
+                    ui.add(egui::Label::new(RichText::new(per_page_text(&d.per_page)).size(crate::theme::LABEL).color(TEXT_DIM)).wrap());
                 }
                 for n in notice_lines(&d.notices, d.keep_password) {
                     ui.label(RichText::new(n).color(*WARN));

@@ -8,8 +8,8 @@
 //! "License"), a portable copy included; an installation writes
 //! them next to the program ([`write_files`]) and uninstalling removes them.
 //!
-//! The notices are some 0.6 MB of text in one `&'static str` (well under
-//! the size where compressing them would pay). A viewer cuts its text into
+//! The notices are some 0.6 MB of text, compiled in compressed (by
+//! `build.rs`) and unpacked the first time they are asked for. A viewer cuts its text into
 //! display lines once (slices of the text, nothing copied) and draws only
 //! the rows in view (`ScrollArea::show_rows`), so scrolling stays smooth
 //! however long the text is.
@@ -22,7 +22,7 @@ use egui::{CornerRadius, Frame, Margin, RichText, Stroke};
 use crate::l10n::Lang;
 use crate::theme::{FIELD_BG, FIELD_EDGE, TEXT};
 
-pub const NOTICES: &str = include_str!("../../../../packaging/THIRD-PARTY-NOTICES.txt");
+static NOTICES_Z: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/notices.z"));
 pub const EULA_EN: &str = include_str!("../../../../packaging/LICENSE.txt");
 pub const EULA_HR: &str = include_str!("../../../../packaging/LICENCA-hr.txt");
 /// "Copyright © 2026 Igor Lihtar": set in `build.rs` (`COPYRIGHT`), the one place
@@ -36,19 +36,34 @@ pub const EULA_HR_FILE: &str = "LICENCA-hr.txt";
 /// EULA): removed when the files are written, and by uninstalling.
 pub const LEGACY_FILES: [&str; 2] = ["EULA.txt", "EULA-hr.txt"];
 
-/// The files an installation puts next to the program (name, text): the
-/// same files the ZIP and `dist\Velor` have (`build-windows.ps1`).
-pub const FILES: [(&str, &str); 3] = [(NOTICES_FILE, NOTICES), (EULA_FILE, EULA_EN), (EULA_HR_FILE, EULA_HR)];
-
-/// Whether `name` is one of [`FILES`] (in the program folder).
-pub fn is_legal_file(name: &str) -> bool {
-    FILES.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)) || LEGACY_FILES.iter().any(|n| n.eq_ignore_ascii_case(name))
+/// The third-party notices (unpacked once, then kept).
+pub fn notices() -> &'static str {
+    static TEXT: OnceLock<String> = OnceLock::new();
+    TEXT.get_or_init(|| {
+        let mut s = String::new();
+        std::io::Read::read_to_string(&mut flate2::read::ZlibDecoder::new(NOTICES_Z), &mut s)
+            .expect("the notices build.rs compressed");
+        s
+    })
 }
 
-/// Writes [`FILES`] into `dir`: those missing or not as this program has
+/// The files an installation puts next to the program (name, text): the
+/// same files the ZIP and `dist\Velor` have (`build-windows.ps1`).
+pub fn files() -> [(&'static str, &'static str); 3] {
+    [(NOTICES_FILE, notices()), (EULA_FILE, EULA_EN), (EULA_HR_FILE, EULA_HR)]
+}
+
+const FILE_NAMES: [&str; 3] = [NOTICES_FILE, EULA_FILE, EULA_HR_FILE];
+
+/// Whether `name` is one of [`files`] (in the program folder).
+pub fn is_legal_file(name: &str) -> bool {
+    FILE_NAMES.iter().any(|n| n.eq_ignore_ascii_case(name)) || LEGACY_FILES.iter().any(|n| n.eq_ignore_ascii_case(name))
+}
+
+/// Writes [`files`] into `dir`: those missing or not as this program has
 /// them (an update brings the notices of its own dependencies).
 pub fn write_files(dir: &Path) -> std::io::Result<()> {
-    for (name, text) in FILES {
+    for (name, text) in files() {
         let path = dir.join(name);
         if std::fs::read(&path).is_ok_and(|b| b == text.as_bytes()) {
             continue;
@@ -72,7 +87,7 @@ pub enum Doc {
 impl Doc {
     pub fn text(self) -> &'static str {
         match (self, crate::l10n::lang()) {
-            (Doc::Notices, _) => NOTICES,
+            (Doc::Notices, _) => notices(),
             (Doc::Eula, Lang::Hr) => EULA_HR,
             (Doc::Eula, Lang::En) => EULA_EN,
         }
@@ -183,12 +198,13 @@ mod tests {
 
     #[test]
     fn the_texts_are_compiled_in() {
-        assert!(NOTICES.starts_with("THIRD-PARTY SOFTWARE NOTICES FOR VELOR"), "run scripts/make-notices.ps1");
+        assert!(notices().starts_with("THIRD-PARTY SOFTWARE NOTICES FOR VELOR"), "run scripts/make-notices.ps1");
         // A few of the notices that only notices-data.psd1 adds.
         for s in ["Ubuntu Font Licence", "Independent JPEG Group", "Copyright 1990-2023 Adobe", "PDFium Authors", "pdf.js", "Apache PDFBox"] {
-            assert!(NOTICES.contains(s), "the notices lack {s:?}");
+            assert!(notices().contains(s), "the notices lack {s:?}");
         }
-        assert!(NOTICES.len() < 1536 * 1024, "{} bytes: compress them (see the module docs)", NOTICES.len());
+        assert_eq!(notices(), include_str!("../../../../packaging/THIRD-PARTY-NOTICES.txt"));
+        assert!(files().iter().map(|(n, _)| *n).eq(FILE_NAMES));
         for license in [EULA_EN, EULA_HR] {
             assert!(license.contains("GNU Affero General Public License") && license.contains("THIRD-PARTY-NOTICES.txt"));
         }
@@ -236,7 +252,7 @@ mod tests {
         std::fs::write(dir.join(LEGACY_FILES[0]), "proprietary").unwrap();
         write_files(&dir).unwrap();
         assert!(!dir.join(LEGACY_FILES[0]).exists(), "the old EULA is removed");
-        for (name, text) in FILES {
+        for (name, text) in files() {
             assert_eq!(std::fs::read_to_string(dir.join(name)).unwrap(), text, "{name}");
         }
         let before = std::fs::metadata(dir.join(NOTICES_FILE)).unwrap().modified().unwrap();

@@ -353,7 +353,7 @@ impl OptimizeDialog {
                 ui.add(egui::Label::new(RichText::new(T::FileSize.fill(&[&crate::l10n::bytes(a.file_bytes)])).color(TEXT)).selectable(false));
                 egui::Grid::new("pdfrust-audit").num_columns(3).spacing([18.0, 4.0]).striped(true).show(ui, |ui| {
                     for h in [T::Category.get(), T::Bytes.get(), T::Share.get()] {
-                        ui.label(RichText::new(h).size(11.5).color(TEXT_DIM));
+                        ui.label(RichText::new(h).size(crate::theme::CAPTION).color(TEXT_DIM));
                     }
                     ui.end_row();
                     for r in a.rows.iter().filter(|r| r.bytes > 0) {
@@ -485,7 +485,7 @@ impl OptimizeDialog {
             }
             egui::Grid::new("pdfrust-optimize-result").num_columns(3).spacing([18.0, 4.0]).striped(true).show(ui, |ui| {
                 for h in [T::Category.get(), T::Before.get(), T::After.get()] {
-                    ui.label(RichText::new(h).size(11.5).color(TEXT_DIM));
+                    ui.label(RichText::new(h).size(crate::theme::CAPTION).color(TEXT_DIM));
                 }
                 ui.end_row();
                 for c in SpaceCategory::ALL {

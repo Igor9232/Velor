@@ -111,7 +111,7 @@ impl SettingsDialog {
                 crate::a11y::dialog_title(ui, T::Title.get());
                 ui.horizontal(|ui| {
                     ui.add(
-                        egui::Label::new(RichText::new(T::Title.get()).font(crate::theme::semibold(21.0)).color(TEXT_STRONG)).selectable(false),
+                        egui::Label::new(RichText::new(T::Title.get()).font(crate::theme::semibold(crate::theme::DISPLAY)).color(TEXT_STRONG)).selectable(false),
                     );
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if crate::motion::icon_btn(ui, crate::icons::Icon::Close, Vec2::splat(28.0), false, T::Close.get()).clicked() {
@@ -320,11 +320,11 @@ impl SettingsDialog {
             Confirm::Previews => (T::ConfirmPreviewsTitle, T::ConfirmPreviewsBody, T::ConfirmPreviewsOk, Change::KeepPreviews(false)),
         };
         ui.add_space(4.0);
-        ui.add(egui::Label::new(RichText::new(title.get()).size(14.0).color(TEXT)).selectable(false));
+        ui.add(egui::Label::new(RichText::new(title.get()).size(crate::theme::BODY).color(TEXT)).selectable(false));
         ui.add(egui::Label::new(RichText::new(body.get()).color(TEXT_DIM)).selectable(false).wrap());
         ui.add_space(14.0);
         ui.allocate_ui_with_layout(Vec2::new(ui.available_width(), 32.0), Layout::right_to_left(Align::Center), |ui| {
-            let b = Button::new(RichText::new(ok.get()).font(crate::theme::semibold(13.0)).color(ON_ACCENT_FILL))
+            let b = Button::new(RichText::new(ok.get()).font(crate::theme::semibold(crate::theme::BODY)).color(ON_ACCENT_FILL))
                 .fill(*DANGER_FILL)
                 .stroke(Stroke::NONE)
                 .corner_radius(egui::CornerRadius::same(RADIUS))
@@ -342,7 +342,7 @@ impl SettingsDialog {
 
 pub(crate) fn section(ui: &mut egui::Ui, title: &str) {
     ui.add_space(14.0);
-    ui.add(egui::Label::new(RichText::new(title).font(crate::theme::semibold(15.0)).color(TEXT_STRONG)).selectable(false));
+    ui.add(egui::Label::new(RichText::new(title).font(crate::theme::semibold(crate::theme::SUBTITLE)).color(TEXT_STRONG)).selectable(false));
     ui.add_space(3.0);
 }
 
@@ -355,7 +355,7 @@ fn label(ui: &mut egui::Ui, text: &str) {
 }
 
 fn hint(ui: &mut egui::Ui, text: &str) {
-    ui.add(egui::Label::new(RichText::new(text).size(11.5).color(TEXT_DIM)).selectable(false).wrap());
+    ui.add(egui::Label::new(RichText::new(text).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false).wrap());
 }
 
 /// A segmented pill selector; returns the option clicked if it changed.

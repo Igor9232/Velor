@@ -194,6 +194,9 @@ fn main() {
         startup::set_app_id();
     }
 
+    // The graphics device takes the longest: begun before anything else.
+    let early_gpu = startup::begin_gpu(args.backend);
+
     let event_loop = match winit::event_loop::EventLoop::<AppEvent>::with_user_event().build() {
         Ok(l) => l,
         Err(e) => {
@@ -207,7 +210,7 @@ fn main() {
         let proxy = event_loop.create_proxy();
         s.spawn(move |r| proxy.send_event(AppEvent::Open(Box::new(r))).is_ok());
     }
-    let mut app = app::App::new(args, event_loop.create_proxy());
+    let mut app = app::App::new(args, event_loop.create_proxy(), early_gpu);
     if let Err(e) = event_loop.run_app(&mut app) {
         log::error!("event loop: {e}");
         startup::report(&l10n::Text::fill(l10n::common::T::ErrWindowStopped, &[&e]));

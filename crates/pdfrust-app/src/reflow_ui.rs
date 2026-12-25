@@ -436,18 +436,18 @@ impl ReflowUi {
                     self.size = (self.size / 1.1).max(9.0);
                 }
                 if !self.copy_ok {
-                    ui.label(RichText::new(T::NoCopy.get()).color(*TEXT_DIM).size(12.0));
+                    ui.label(RichText::new(T::NoCopy.get()).color(*TEXT_DIM).size(crate::theme::LABEL));
                 }
                 ui.add_space(10.0);
                 ui.with_layout(egui::Layout::left_to_right(Align::Center), |ui| {
                     let room = ui.available_width();
-                    let simplified = ui.painter().layout_no_wrap(T::Simplified.get().to_owned(), FontId::proportional(12.0), *TEXT_DIM).size().x;
+                    let simplified = ui.painter().layout_no_wrap(T::Simplified.get().to_owned(), FontId::proportional(crate::theme::LABEL), *TEXT_DIM).size().x;
                     ui.allocate_ui_with_layout(Vec2::new((room - simplified - 10.0).max(40.0), 24.0), egui::Layout::left_to_right(Align::Center), |ui| {
                         ui.set_max_width((room - simplified - 10.0).max(40.0));
-                        ui.add(egui::Label::new(RichText::new(&self.name).color(*TEXT).size(14.0)).truncate().selectable(false));
+                        ui.add(egui::Label::new(RichText::new(&self.name).color(*TEXT).size(crate::theme::BODY)).truncate().selectable(false));
                     });
                     ui.add_space(10.0);
-                    ui.add(egui::Label::new(RichText::new(T::Simplified.get()).color(*TEXT_DIM).size(12.0)).truncate().selectable(false));
+                    ui.add(egui::Label::new(RichText::new(T::Simplified.get()).color(*TEXT_DIM).size(crate::theme::LABEL)).truncate().selectable(false));
                 });
             });
         });

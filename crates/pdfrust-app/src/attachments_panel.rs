@@ -314,7 +314,7 @@ fn invoice_banner(ui: &mut egui::Ui, inv: &EInvoice, actions: &mut Vec<Action>) 
         .outer_margin(Margin::symmetric(8, 2))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.add(egui::Label::new(RichText::new(invoice_title(inv)).size(12.5).color(ACCENT)).wrap())
+            ui.add(egui::Label::new(RichText::new(invoice_title(inv)).size(crate::theme::LABEL).color(ACCENT)).wrap())
                 .on_hover_text(inv.guideline.clone().unwrap_or_else(|| inv.file_name.clone()));
             ui.horizontal_wrapped(|ui| {
                 if ui.add(Button::new(T::SaveXml.get()).small()).clicked() {
@@ -339,7 +339,7 @@ fn row(ui: &mut egui::Ui, i: usize, a: &Attachment, labels: &dyn Fn(usize) -> St
         ui.set_width(ui.available_width());
         let name = if a.file_name.is_empty() { a.name.as_str() } else { a.file_name.as_str() };
         let color = if a.id.is_some() { TEXT } else { TEXT_DISABLED };
-        ui.add(egui::Label::new(RichText::new(name).size(12.5).color(color)).truncate()).on_hover_text(name);
+        ui.add(egui::Label::new(RichText::new(name).size(crate::theme::LABEL).color(color)).truncate()).on_hover_text(name);
         let mut facts = Vec::new();
         if let Some(s) = a.size {
             facts.push(crate::l10n::bytes(s));
@@ -348,13 +348,13 @@ fn row(ui: &mut egui::Ui, i: usize, a: &Attachment, labels: &dyn Fn(usize) -> St
             facts.push(crate::properties::date_text(&d));
         }
         if !facts.is_empty() {
-            ui.add(egui::Label::new(RichText::new(facts.join(" · ")).size(11.0).color(TEXT_DIM)).truncate());
+            ui.add(egui::Label::new(RichText::new(facts.join(" · ")).size(crate::theme::CAPTION).color(TEXT_DIM)).truncate());
         }
         if let Some(d) = a.description.as_deref().filter(|d| !d.trim().is_empty() && *d != name) {
-            ui.add(egui::Label::new(RichText::new(d).size(11.0).color(TEXT_DIM)).wrap());
+            ui.add(egui::Label::new(RichText::new(d).size(crate::theme::CAPTION).color(TEXT_DIM)).wrap());
         }
         if let Some(rel) = &a.relationship {
-            ui.add(egui::Label::new(RichText::new(T::Relationship.fill(&[&relationship_text(rel)])).size(11.0).color(TEXT_DIM)).truncate());
+            ui.add(egui::Label::new(RichText::new(T::Relationship.fill(&[&relationship_text(rel)])).size(crate::theme::CAPTION).color(TEXT_DIM)).truncate());
         }
         // Every place that refers to it; one on a page leads there.
         let mut seen = Vec::new();
@@ -366,18 +366,18 @@ fn row(ui: &mut egui::Ui, i: usize, a: &Attachment, labels: &dyn Fn(usize) -> St
             seen.push(text.clone());
             match page {
                 Some(p) => {
-                    let l = ui.add(egui::Label::new(RichText::new(text).size(11.0).color(ACCENT)).sense(Sense::click()));
+                    let l = ui.add(egui::Label::new(RichText::new(text).size(crate::theme::CAPTION).color(ACCENT)).sense(Sense::click()));
                     if l.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(T::GoToPageTip.get()).clicked() {
                         actions.push(Action::GoToPage(p));
                     }
                 }
                 None => {
-                    ui.add(egui::Label::new(RichText::new(text).size(11.0).color(TEXT_DIM)));
+                    ui.add(egui::Label::new(RichText::new(text).size(crate::theme::CAPTION).color(TEXT_DIM)));
                 }
             }
         }
         if a.id.is_none() {
-            ui.add(egui::Label::new(RichText::new(T::NotEmbedded.get()).size(11.0).color(TEXT_DIM)).wrap());
+            ui.add(egui::Label::new(RichText::new(T::NotEmbedded.get()).size(crate::theme::CAPTION).color(TEXT_DIM)).wrap());
             return;
         }
         ui.horizontal(|ui| {

@@ -727,7 +727,7 @@ pub fn outline_panel(ui: &mut egui::Ui, nav: &Nav, current_page: Option<usize>, 
                 Some(c) if !is_cur => crate::link_actions::readable(c, *crate::theme::CHROME_BG, *TEXT),
                 _ => base_color,
             };
-            let font_id = if row.style.bold || is_cur { crate::theme::semibold(12.5) } else { FontId::proportional(12.5) };
+            let font_id = if row.style.bold || is_cur { crate::theme::semibold(crate::theme::LABEL) } else { FontId::proportional(crate::theme::LABEL) };
             let format = egui::TextFormat { font_id, color, italics: row.style.italic, ..Default::default() };
             let galley = p.layout_job(egui::text::LayoutJob::single_section(row.title.clone(), format));
             let truncated = galley.size().x > text_rect.width();
@@ -757,7 +757,7 @@ fn message(ui: &mut egui::Ui, title: &str, hint: Option<&str>) {
         ui.add(egui::Label::new(RichText::new(title).color(TEXT_DIM)).selectable(false));
         if let Some(h) = hint {
             ui.add_space(4.0);
-            ui.add(egui::Label::new(RichText::new(h).size(11.5).color(TEXT_DISABLED)).selectable(false).wrap());
+            ui.add(egui::Label::new(RichText::new(h).size(crate::theme::CAPTION).color(TEXT_DISABLED)).selectable(false).wrap());
         }
     });
 }
@@ -782,7 +782,7 @@ pub fn tooltip(ctx: &egui::Context, nav: &Nav) {
                 .show(ui, |ui| {
                     ui.set_max_width(420.0);
                     let short: String = if tip.chars().count() > 300 { tip.chars().take(300).chain("…".chars()).collect() } else { tip.to_owned() };
-                    ui.add(egui::Label::new(RichText::new(short).size(12.0).color(TEXT)).selectable(false).wrap());
+                    ui.add(egui::Label::new(RichText::new(short).size(crate::theme::LABEL).color(TEXT)).selectable(false).wrap());
                 });
         });
 }
@@ -805,7 +805,7 @@ pub fn prompt_dialog(ctx: &egui::Context, nav: &Nav, actions: &mut Vec<NavAction
             Prompt::Blocked(kind) => (T::BlockedTitle.get(), T::BlockedText.fill(&[kind]), None),
             Prompt::Failed(why) => (T::OpenTitle.get(), T::OpenFailed.fill(&[why]), None),
         };
-        ui.add(egui::Label::new(RichText::new(title).size(16.0).color(TEXT)).selectable(false));
+        ui.add(egui::Label::new(RichText::new(title).size(crate::theme::SUBTITLE).color(TEXT)).selectable(false));
         ui.add_space(8.0);
         ui.add(egui::Label::new(RichText::new(body).color(TEXT_DIM)).selectable(false).wrap());
         if let Some(d) = detail {

@@ -326,7 +326,7 @@ pub fn search_offer(ui: &mut egui::Ui, st: &crate::search::Status, actions: &mut
         return;
     }
     ui.horizontal(|ui| {
-        ui.add(egui::Label::new(RichText::new(T::SearchOffer.get()).size(11.5).color(*TEXT_DIM)).wrap());
+        ui.add(egui::Label::new(RichText::new(T::SearchOffer.get()).size(crate::theme::CAPTION).color(*TEXT_DIM)).wrap());
         if ui.small_button(T::HintAction.get()).clicked() {
             act(actions, Action::Recognize(Scope::All));
         }
@@ -1048,7 +1048,7 @@ fn pill(ui: &mut egui::Ui, job: &Job, asked: usize, actions: &mut Vec<UiAction>)
                 notes.push(T::FailedPages.fill(&[&job.failed.len()]));
             }
             if !notes.is_empty() {
-                ui.add(egui::Label::new(RichText::new(notes.join(" \u{00B7} ")).size(11.5).color(*TEXT_DIM)).wrap());
+                ui.add(egui::Label::new(RichText::new(notes.join(" \u{00B7} ")).size(crate::theme::CAPTION).color(*TEXT_DIM)).wrap());
             }
         }
     });

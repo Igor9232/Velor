@@ -331,7 +331,7 @@ fn fonts_tab(ui: &mut egui::Ui, x: &DocExtras) {
     }
     egui::Grid::new("props-fonts").num_columns(4).spacing([14.0, 6.0]).striped(true).show(ui, |ui| {
         for h in [T::FontName.get(), T::FontType.get(), T::FontEmbedding.get(), T::FontEncoding.get()] {
-            ui.add(egui::Label::new(RichText::new(h).size(11.5).color(TEXT_DIM)).selectable(false));
+            ui.add(egui::Label::new(RichText::new(h).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false));
         }
         ui.end_row();
         for f in list.fonts.iter().take(MAX_FONTS) {

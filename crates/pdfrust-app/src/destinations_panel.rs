@@ -54,7 +54,7 @@ pub fn body(ui: &mut egui::Ui, x: &DocExtras, label: &dyn Fn(usize) -> String, a
         }
     }
     ui.add_space(4.0);
-    ui.add(egui::Label::new(RichText::new(T::DestsCount.fill(&[&shown.len(), &dests.len()])).size(11.0).color(TEXT_DIM)));
+    ui.add(egui::Label::new(RichText::new(T::DestsCount.fill(&[&shown.len(), &dests.len()])).size(crate::theme::CAPTION).color(TEXT_DIM)));
     ui.spacing_mut().item_spacing.y = 0.0;
     let max_h = (ui.ctx().content_rect().height() - 260.0).clamp(120.0, 360.0);
     egui::ScrollArea::vertical().id_salt("dest-list").max_height(max_h).min_scrolled_height(max_h).auto_shrink([false, true]).show_rows(
@@ -80,13 +80,13 @@ pub fn body(ui: &mut egui::Ui, x: &DocExtras, label: &dyn Fn(usize) -> String, a
                     Some(v) => (T::SourcePage.fill(&[&label(v.dest.page)]), *TEXT),
                     None => (T::TipMissing.get().to_owned(), *TEXT_DISABLED),
                 };
-                let page_g = p.layout_no_wrap(page, egui::FontId::proportional(11.5), *TEXT_DIM);
+                let page_g = p.layout_no_wrap(page, egui::FontId::proportional(crate::theme::CAPTION), *TEXT_DIM);
                 let pw = page_g.size().x;
                 p.galley(egui::pos2(cell.right() - 8.0 - pw, cell.center().y - page_g.size().y * 0.5), page_g, *TEXT_DIM);
                 let name_rect = egui::Rect::from_min_max(egui::pos2(cell.left() + 8.0, cell.top()), egui::pos2(cell.right() - 16.0 - pw, cell.bottom()));
                 // One line, cut short with an ellipsis; the whole name as
                 // a tooltip when it was cut.
-                let mut job = LayoutJob::single_section(d.name.clone(), TextFormat::simple(egui::FontId::proportional(12.5), color));
+                let mut job = LayoutJob::single_section(d.name.clone(), TextFormat::simple(egui::FontId::proportional(crate::theme::LABEL), color));
                 job.wrap = TextWrapping::truncate_at_width(name_rect.width().max(1.0));
                 let name_g = p.layout_job(job);
                 let cut = name_g.elided;

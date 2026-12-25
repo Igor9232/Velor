@@ -402,17 +402,17 @@ pub fn bar_row(ui: &mut egui::Ui, text: &str, opts: SearchOptions, actions: &mut
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
         ui.spacing_mut().interact_size.y = 26.0;
-        ui.add(egui::Label::new(RichText::new(T::Scope.get()).size(12.0).color(*crate::theme::TEXT_DIM)).selectable(false));
+        ui.add(egui::Label::new(RichText::new(T::Scope.get()).size(crate::theme::LABEL).color(*crate::theme::TEXT_DIM)).selectable(false));
         let r = egui::ComboBox::from_id_salt("search-scope").selected_text(scope.label()).width(148.0).show_ui(ui, |ui| {
             for s in Scope::ALL {
                 ui.selectable_value(&mut scope, s, s.label());
             }
         });
         crate::a11y::label(&r.response, egui::accesskit::Role::ComboBox, T::Scope.get());
-        if ui.add(egui::Button::new(RichText::new(T::ScopeFolder.get()).size(12.0)).min_size(Vec2::new(0.0, 26.0))).clicked() {
+        if ui.add(egui::Button::new(RichText::new(T::ScopeFolder.get()).size(crate::theme::LABEL)).min_size(Vec2::new(0.0, 26.0))).clicked() {
             folder = true;
         }
-        if ui.checkbox(&mut recursive, RichText::new(T::Subfolders.get()).size(12.0)).changed() {
+        if ui.checkbox(&mut recursive, RichText::new(T::Subfolders.get()).size(crate::theme::LABEL)).changed() {
             bar(|b| b.recursive = recursive);
         }
     });
@@ -496,13 +496,13 @@ pub fn results_window(ctx: &egui::Context, area: egui::Rect, r: &mut Results) ->
                 }
                 if let Some(m) = &r.running {
                     if m.truncated {
-                        ui.label(RichText::new(T::Truncated.get()).size(11.5).color(*crate::theme::TEXT_DIM));
+                        ui.label(RichText::new(T::Truncated.get()).size(crate::theme::CAPTION).color(*crate::theme::TEXT_DIM));
                     }
                     if !m.skipped.is_empty() {
                         ui.add_space(6.0);
-                        ui.label(RichText::new(T::Skipped.fill(&[&m.skipped.len()])).size(11.5).color(*crate::theme::TEXT_DIM));
+                        ui.label(RichText::new(T::Skipped.fill(&[&m.skipped.len()])).size(crate::theme::CAPTION).color(*crate::theme::TEXT_DIM));
                         for (f, why) in &m.skipped {
-                            ui.label(RichText::new(format!("{f} — {why}")).size(11.5).color(*crate::theme::TEXT_DIM));
+                            ui.label(RichText::new(format!("{f} — {why}")).size(crate::theme::CAPTION).color(*crate::theme::TEXT_DIM));
                         }
                     }
                 }
@@ -526,9 +526,9 @@ pub fn results_window(ctx: &egui::Context, area: egui::Rect, r: &mut Results) ->
 fn snippet_row(ui: &mut egui::Ui, it: &Item) -> egui::Response {
     use egui::text::{LayoutJob, TextFormat};
     let mut job = LayoutJob::default();
-    let dim = TextFormat { color: (*crate::theme::TEXT_DIM).into(), font_id: egui::FontId::proportional(11.5), ..Default::default() };
+    let dim = TextFormat { color: (*crate::theme::TEXT_DIM).into(), font_id: egui::FontId::proportional(crate::theme::CAPTION), ..Default::default() };
     job.append(&format!("{}  ", T::PageN.fill(&[&(it.page + 1)])), 0.0, dim);
-    let normal = TextFormat { color: (*crate::theme::TEXT).into(), font_id: egui::FontId::proportional(12.5), ..Default::default() };
+    let normal = TextFormat { color: (*crate::theme::TEXT).into(), font_id: egui::FontId::proportional(crate::theme::LABEL), ..Default::default() };
     let strong = TextFormat { background: Color32::from_rgba_unmultiplied(240, 170, 40, 90), ..normal.clone() };
     for (i, c) in it.snippet.text.chars().enumerate() {
         let f = if it.snippet.highlight.contains(&i) { strong.clone() } else { normal.clone() };

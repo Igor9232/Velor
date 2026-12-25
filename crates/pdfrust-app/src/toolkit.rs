@@ -315,7 +315,7 @@ pub fn preview_form(
 }
 
 pub fn heading(ui: &mut egui::Ui, title: &str, intro: &str) {
-    ui.add(egui::Label::new(RichText::new(title).font(crate::theme::semibold(20.0)).color(TEXT_STRONG)).selectable(false));
+    ui.add(egui::Label::new(RichText::new(title).font(crate::theme::semibold(crate::theme::TITLE)).color(TEXT_STRONG)).selectable(false));
     crate::a11y::dialog_title(ui, title);
     if !intro.is_empty() {
         ui.add_space(3.0);
@@ -381,14 +381,14 @@ pub fn primary(ui: &mut egui::Ui, label: &str) -> egui::Response {
 }
 
 pub fn primary_width(ui: &mut egui::Ui, label: &str, width: f32) -> egui::Response {
-    let text = ui.painter().layout_no_wrap(label.to_owned(), crate::theme::semibold(13.5), *ON_ACCENT_FILL);
+    let text = ui.painter().layout_no_wrap(label.to_owned(), crate::theme::semibold(crate::theme::BODY), *ON_ACCENT_FILL);
     let size = Vec2::new((text.size().x + 32.0).max(width), 32.0);
     let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
     let hover = crate::motion::hover_t(ui, r.id, r.hovered() || r.has_focus());
     let press = crate::motion::press(ui, &r);
     let bg = crate::motion::mix(ACCENT_FILL, egui::Color32::BLACK, 0.08 * hover + 0.14 * press);
     let p = ui.painter();
-    p.rect_filled(rect.shrink(press), 9, bg);
+    p.rect_filled(rect.shrink(press), crate::theme::RADIUS, bg);
     if r.has_focus() {
         p.rect_stroke(rect.expand(2.), 11, Stroke::new(1.5, *crate::theme::ACCENT), egui::StrokeKind::Outside);
     }

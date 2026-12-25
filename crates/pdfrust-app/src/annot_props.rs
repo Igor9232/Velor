@@ -975,7 +975,7 @@ pub fn bar(ui: &mut egui::Ui, inp: &BarInput<'_>, act: &mut dyn FnMut(EditAction
         if shown {
             divider(ui);
         }
-        ui.label(RichText::new(T::PolyHint.get()).size(11.5).color(*TEXT_DIM));
+        ui.label(RichText::new(T::PolyHint.get()).size(crate::theme::CAPTION).color(*TEXT_DIM));
         shown = true;
     }
     for c in diff(&old, &p) {
@@ -1046,7 +1046,7 @@ pub fn bar(ui: &mut egui::Ui, inp: &BarInput<'_>, act: &mut dyn FnMut(EditAction
 /// The settings dialog's section of the annotation tools: the author name.
 pub fn settings_section(ui: &mut egui::Ui) {
     ui.add_space(12.0);
-    ui.add(egui::Label::new(RichText::new(T::SectionAnnotations.get().to_uppercase()).font(crate::theme::semibold(10.5)).color(*TEXT_DIM)).selectable(false));
+    ui.add(egui::Label::new(RichText::new(T::SectionAnnotations.get().to_uppercase()).font(crate::theme::semibold(crate::theme::CAPTION)).color(*TEXT_DIM)).selectable(false));
     ui.add_space(3.0);
     let id = egui::Id::unique("pdfrust-settings-author");
     let current = author_setting();
@@ -1067,14 +1067,14 @@ pub fn settings_section(ui: &mut egui::Ui) {
         }
         ui.end_row();
     });
-    ui.add(egui::Label::new(RichText::new(T::AuthorHint.fill(&[&system])).size(11.5).color(*TEXT_DIM)).selectable(false).wrap());
+    ui.add(egui::Label::new(RichText::new(T::AuthorHint.fill(&[&system])).size(crate::theme::CAPTION).color(*TEXT_DIM)).selectable(false).wrap());
 }
 
 /// The measuring scale: "1 mm = 1 mm"; its popup sets it.
 fn scale_button(ui: &mut egui::Ui, act: &mut dyn FnMut(EditAction)) {
     let (real, unit) = scale();
     let label = T::ScaleLabel.fill(&[&crate::l10n::num(real, if real.fract() == 0.0 { 0 } else { 2 }), &unit]);
-    let r = ui.add(Button::new(RichText::new(label).size(12.5))).on_hover_text(T::TipScale.get());
+    let r = ui.add(Button::new(RichText::new(label).size(crate::theme::LABEL))).on_hover_text(T::TipScale.get());
     Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         ui.set_min_width(240.0);
         ui.label(RichText::new(T::ScaleTitle.get()).color(*TEXT));
@@ -1098,7 +1098,7 @@ fn scale_button(ui: &mut egui::Ui, act: &mut dyn FnMut(EditAction)) {
                 ui.data_mut(|d| d.remove::<(f64, String)>(id));
                 ui.close();
             }
-            let ok = Button::new(RichText::new(T::Apply.get()).font(crate::theme::semibold(12.5)).color(*crate::theme::ON_ACCENT_FILL))
+            let ok = Button::new(RichText::new(T::Apply.get()).font(crate::theme::semibold(crate::theme::LABEL)).color(*crate::theme::ON_ACCENT_FILL))
                 .fill(*crate::theme::ACCENT_FILL)
                 .stroke(Stroke::NONE);
             if ui.add(ok).clicked() {
@@ -1142,7 +1142,7 @@ pub fn link_dialog(ctx: &egui::Context, d: &mut LinkDialog, frame: egui::Frame, 
     let r = egui::Modal::new(egui::Id::unique("pdfrust-link-dialog")).frame(frame).show(ctx, |ui| {
         ui.set_width(width);
         ui.spacing_mut().item_spacing.y = 6.0;
-        ui.label(RichText::new(T::LinkTitle.get()).size(16.0).color(*TEXT));
+        ui.label(RichText::new(T::LinkTitle.get()).size(crate::theme::SUBTITLE).color(*TEXT));
         ui.add_space(4.0);
         ui.radio_value(&mut d.to_page, true, T::LinkToPage.get());
         ui.add_enabled_ui(d.to_page, |ui| {

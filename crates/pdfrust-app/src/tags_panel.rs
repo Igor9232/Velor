@@ -107,7 +107,7 @@ pub fn panel(ui: &mut egui::Ui, x: &DocExtras, current: Option<usize>, label: &d
     if tree.truncated {
         // The same 8 pt inset as the rows below.
         egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 4)).show(ui, |ui| {
-            ui.add(egui::Label::new(RichText::new(T::TagsTruncated.get()).size(11.0).color(TEXT_DIM)).wrap());
+            ui.add(egui::Label::new(RichText::new(T::TagsTruncated.get()).size(crate::theme::CAPTION).color(TEXT_DIM)).wrap());
         });
     }
     let rows = visible(&tree, &x.tag_open);
@@ -148,16 +148,16 @@ pub fn panel(ui: &mut egui::Ui, x: &DocExtras, current: Option<usize>, label: &d
             let kind_color: Color32 = if heading { *ACCENT } else { *TEXT };
             let x0 = arrow.right() + 2.0;
             let page_text = page.map(|p| label(p)).unwrap_or_default();
-            let pg = p.layout_no_wrap(page_text, FontId::proportional(10.5), *TEXT_DIM);
+            let pg = p.layout_no_wrap(page_text, FontId::proportional(crate::theme::CAPTION), *TEXT_DIM);
             let pw = pg.size().x;
             p.galley(egui::pos2(cell.right() - 12.0 - pw, cell.center().y - pg.size().y * 0.5), pg, *TEXT_DIM);
             // The kind and the detail on one line, cut short with an
             // ellipsis before the page number.
             let room = (cell.right() - 18.0 - pw - x0).max(1.0);
             let mut job = LayoutJob::default();
-            job.append(&kind, 0.0, TextFormat::simple(FontId::proportional(12.0), kind_color));
+            job.append(&kind, 0.0, TextFormat::simple(FontId::proportional(crate::theme::LABEL), kind_color));
             if let Some(d) = &detail {
-                job.append(d, 6.0, TextFormat::simple(FontId::proportional(11.5), *TEXT_DIM));
+                job.append(d, 6.0, TextFormat::simple(FontId::proportional(crate::theme::CAPTION), *TEXT_DIM));
             }
             job.wrap = TextWrapping::truncate_at_width(room);
             let galley = p.layout_job(job);

@@ -43,6 +43,8 @@ texts! { pub enum T {
     MenuTwoCover = "Two pages, cover alone", "Dvije stranice, naslovnica zasebno";
     MenuRotateCw = "Rotate clockwise", "Zakreni udesno";
     MenuRotateCcw = "Rotate counter-clockwise", "Zakreni ulijevo";
+    MenuFirstPage = "First page", "Prva stranica";
+    MenuLastPage = "Last page", "Zadnja stranica";
     MenuThumbnails = "Thumbnails", "Sličice";
     MenuHideToolbar = "Hide toolbar", "Sakrij alatnu traku";
     MenuFullScreen = "Full screen", "Cijeli zaslon";
@@ -91,13 +93,10 @@ texts! { pub enum T {
     RibbonExport = "Export", "Izvezi";
 
     // Status bar & navigation rail.
-    TipFirstPage = "First page  (Home)", "Prva stranica  (Home)";
-    TipLastPage = "Last page  (End)", "Zadnja stranica  (End)";
     TipOnePage = "Single page  (Ctrl+4)", "Jedna stranica  (Ctrl+4)";
     TipTwoPages = "Two pages  (Ctrl+5)", "Dvije stranice  (Ctrl+5)";
     TipTwoCover = "Book view with cover  (Ctrl+6)", "Dvije stranice s naslovnicom  (Ctrl+6)";
     TipPaged = "Page by page / continuous  (Ctrl+7)", "Stranicu po stranicu / neprekinuto  (Ctrl+7)";
-    TipZoomSlider = "Zoom", "Zumiranje";
     TipDocProps = "Document properties  (Ctrl+D)", "Svojstva dokumenta  (Ctrl+D)";
     TipCycleReading = "Switch reading mode  (Ctrl+Shift+N)", "Promijeni način čitanja  (Ctrl+Shift+N)";
     TipClosePanel = "Hide panel  (F4)", "Sakrij ploču  (F4)";

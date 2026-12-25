@@ -1,13 +1,13 @@
-//! A document title bar and a separate, vertical workspace selector.
+//! The header: file, modes and the tools that are always at hand.
 use super::{menu_item, request_menu_section, show_menu, take_keep_menu_open, DocStatus, RibbonTab, Ui, UiAction, UiInput};
 use crate::edit::{EditAction, UiState};
 use crate::icons::{self, Icon};
 use crate::l10n::{common::T, Text};
 use crate::motion;
-use crate::theme::{self, semibold, ACCENT, ACCENT_SOFT, CHROME_EDGE, TEXT_DIM, TEXT_STRONG};
-use egui::{pos2, vec2, Align, Align2, Id, Layout, Popup, Rect, Sense, Stroke, StrokeKind, UiBuilder, Vec2};
+use crate::theme::{self, semibold, ACCENT, BODY, TEXT, TEXT_DIM, TEXT_STRONG};
+use egui::{pos2, vec2, Align, Align2, Color32, FontId, Id, Layout, Popup, Rect, Sense, Stroke, StrokeKind, UiBuilder, Vec2};
 
-const BUTTON: Vec2 = Vec2::splat(36.);
+const BUTTON: Vec2 = Vec2::splat(34.);
 
 impl Ui {
     pub(super) fn home_options(&mut self, ui: &mut egui::Ui, rect: Rect, inp: &UiInput, actions: &mut Vec<UiAction>) {
@@ -18,117 +18,183 @@ impl Ui {
         });
     }
 
+    /// One row: the file, what you are doing with it, and what is always at
+    /// hand. The modes keep their names for as long as there is room.
     pub(super) fn header_bar(&mut self, ui: &mut egui::Ui, inp: &UiInput, has_doc: bool, actions: &mut Vec<UiAction>) {
         let bar = ui.max_rect();
         let width = bar.width();
         let left = ui
             .scope_builder(UiBuilder::new().max_rect(bar).layout(Layout::left_to_right(Align::Center)), |ui| {
-                ui.spacing_mut().item_spacing.x = 3.;
-                let (r, file) = ui.allocate_exact_size(vec2(if width > 490. { 58. } else { 42. }, 42.), Sense::click());
-                file.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, T::MenuFile.get()));
-                let f = motion::feedback(ui, &file, r, false);
-                motion::brand_mark(ui, Rect::from_center_size(r.left_center() + vec2(21., 0.), Vec2::splat(33. * f.scale)));
-                if width > 490. {
-                    icons::paint(
-                        ui.painter(),
-                        Rect::from_center_size(r.right_center() - vec2(12., 0.), Vec2::splat(14.)),
-                        Icon::Caret,
-                        *TEXT_DIM,
-                    );
+                ui.spacing_mut().item_spacing.x = 2.;
+                self.file_button(ui, inp, width >= 820., has_doc, actions);
+                if has_doc && motion::icon_btn(ui, Icon::Sidebar, BUTTON, self.sidebar, T::TipThumbnails.get()).clicked() {
+                    self.toggle_sidebar();
                 }
-                let file = file.on_hover_text(T::MenuFile.get()).on_hover_cursor(egui::CursorIcon::PointingHand);
-                let id = Id::unique("file-actions");
-                super::scroll_menu(Popup::menu(&file).id(id), |ui| self.file_menu(ui, inp, has_doc, actions));
-                if take_keep_menu_open(ui.ctx()) {
-                    Popup::open_id(ui.ctx(), id);
-                }
-                if !has_doc {
-                    return;
-                }
-                if width >= 475. {
-                    motion::v_divider(ui, 19., 6.);
-                    if motion::icon_btn(ui, Icon::Open, BUTTON, false, T::TipOpen.get()).clicked() {
-                        actions.push(UiAction::OpenDialog);
-                    }
-                }
-                if width >= 395. {
-                    crate::editui::save_button(ui, inp.edit, true, actions, |ui, tip| {
-                        motion::icon_btn_badge(ui, Icon::Save, BUTTON, false, inp.edit.dirty, tip)
+            })
+            .response
+            .rect;
+        if !has_doc {
+            ui.scope_builder(UiBuilder::new().max_rect(bar).layout(Layout::right_to_left(Align::Center)), |ui| {
+                self.overflow(ui, inp, has_doc, actions);
+            });
+            return;
+        }
+
+        // The modes come next, also in the order of the Tab key. What stays
+        // at the right is measured first to know the room they have.
+        let show = Tools::fitting(width, self.ribbon_tab != RibbonTab::Read || inp.edit.can_undo || inp.edit.can_redo);
+        let names = RibbonTab::ALL.map(|t| ui.painter().layout_no_wrap(t.label().into(), semibold(BODY), Color32::PLACEHOLDER));
+        let text: f32 = names.iter().map(|g| g.size().x).sum();
+        let room = bar.right() - left.right() - 14. - show.width();
+        let look = match room {
+            r if r >= text + 5. * MODE_FULL => ModeLook::Full,
+            r if r >= text + 5. * MODE_TEXT => ModeLook::Text,
+            _ => ModeLook::Icon((room / 5.).clamp(20., 40.)),
+        };
+        let widths: Vec<f32> = names.iter().map(|g| look.width(g.size().x)).collect();
+        let strip = Rect::from_min_size(pos2(left.right() + 10., bar.center().y - 17.), vec2(widths.iter().sum(), 34.));
+        self.modes(ui, strip, &widths, &names, look, inp, actions);
+
+        let free = Rect::from_min_max(pos2(strip.right() + 4., bar.top()), bar.max);
+        ui.scope_builder(UiBuilder::new().max_rect(free).layout(Layout::right_to_left(Align::Center)), |ui| {
+            ui.spacing_mut().item_spacing.x = 2.;
+            self.overflow(ui, inp, has_doc, actions);
+            if show.settings && motion::icon_btn(ui, Icon::Settings, BUTTON, self.settings.open, T::MenuSettings.get()).clicked() {
+                self.settings.toggle();
+            }
+            if show.theme {
+                theme_button(ui, actions);
+            }
+            if show.export {
+                motion::v_divider(ui, 16., 5.);
+                export_button(ui, actions);
+            }
+            if show.print && motion::icon_btn(ui, Icon::Print, BUTTON, false, T::TipPrint.get()).clicked() {
+                actions.push(UiAction::Print);
+            }
+            if show.save {
+                crate::editui::save_button(ui, inp.edit, true, actions, |ui, tip| {
+                    motion::icon_btn_badge(ui, Icon::Save, BUTTON, false, inp.edit.dirty, tip)
+                });
+            }
+            if show.undo {
+                for (active, icon, tip, action) in [
+                    (inp.edit.can_redo, Icon::Redo, crate::edit::text::T::TipRedo, EditAction::Redo),
+                    (inp.edit.can_undo, Icon::Undo, crate::edit::text::T::TipUndo, EditAction::Undo),
+                ] {
+                    ui.add_enabled_ui(active, |ui| {
+                        if motion::icon_btn(ui, icon, BUTTON, false, tip.get()).clicked() {
+                            actions.push(UiAction::Edit(action));
+                        }
                     });
                 }
-                if width >= 730. && (self.ribbon_tab != RibbonTab::Read || inp.edit.can_undo || inp.edit.can_redo) {
-                    motion::v_divider(ui, 19., 6.);
-                    for (active, icon, tip, action) in [
-                        (inp.edit.can_undo, Icon::Undo, crate::edit::text::T::TipUndo, EditAction::Undo),
-                        (inp.edit.can_redo, Icon::Redo, crate::edit::text::T::TipRedo, EditAction::Redo),
-                    ] {
-                        ui.add_enabled_ui(active, |ui| {
-                            if motion::icon_btn(ui, icon, BUTTON, false, tip.get()).clicked() {
-                                actions.push(UiAction::Edit(action));
-                            }
-                        });
-                    }
-                }
-            })
-            .response
-            .rect;
-        let right = ui
-            .scope_builder(UiBuilder::new().max_rect(bar).layout(Layout::right_to_left(Align::Center)), |ui| {
-                ui.spacing_mut().item_spacing.x = 5.;
-                self.overflow(ui, inp, has_doc, actions);
-                if !has_doc {
-                    return;
-                }
-                if width >= 604. {
-                    export_button(ui, actions);
-                    motion::v_divider(ui, 19., 4.);
-                }
-                if width >= 745. && motion::icon_btn(ui, Icon::Print, BUTTON, false, T::TipPrint.get()).clicked() {
-                    actions.push(UiAction::Print);
-                }
-                if motion::icon_btn(ui, Icon::Search, BUTTON, self.search_open, T::TipFind.get()).clicked() {
-                    if self.search_open {
-                        self.close_search();
-                        actions.push(UiAction::SearchClosed);
-                    } else {
-                        self.open_search();
-                        actions.push(UiAction::Search(self.search_text.clone()));
-                    }
-                }
-                if width >= 880. && motion::icon_btn(ui, Icon::Command, BUTTON, false, T::TipPalette.get()).clicked() {
-                    actions.push(UiAction::OpenPalette);
-                }
-            })
-            .response
-            .rect;
-        if let DocStatus::Ready { name } = inp.status {
-            let avail = right.left() - left.right() - 24.;
-            if avail < 55. {
-                return;
             }
-            let mut job = egui::text::LayoutJob::simple_singleline(name.clone(), semibold(15.), *TEXT_STRONG);
-            job.wrap = egui::text::TextWrapping::truncate_at_width((avail - 32.).min(520.));
-            let g = ui.painter().layout_job(job);
-            let w = (g.size().x + 32.).min(avail);
-            let x = (bar.center().x - w * 0.5).clamp(left.right() + 8., right.left() - w - 6.);
-            let r = Rect::from_min_size(pos2(x, bar.center().y - 19.), vec2(w, 38.));
-            let resp = ui.interact(r, Id::unique("doc-title"), Sense::click());
-            motion::feedback(ui, &resp, r, false);
-            ui.painter().galley(r.center() - g.size() * 0.5, g, *TEXT_STRONG);
-            if inp.edit.dirty {
-                ui.painter().circle_filled(r.left_center() + vec2(7., 0.), 3., *ACCENT);
+            if motion::icon_btn(ui, Icon::Search, BUTTON, self.search_open, T::TipFind.get()).clicked() {
+                if self.search_open {
+                    self.close_search();
+                    actions.push(UiAction::SearchClosed);
+                } else {
+                    self.open_search();
+                    actions.push(UiAction::Search(self.search_text.clone()));
+                }
             }
-            let tip = inp.doc.map_or_else(|| name.clone(), |d| format!("{}\n{}", d.path.display(), T::TipDocProps.get()));
-            resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
-            if resp.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                self.open_properties();
+            let rest = ui.available_width() - 20.;
+            if rest >= 170. {
+                ui.add_space(6.);
+                palette_field(ui, rest.min(250.), actions);
+            }
+        });
+    }
+
+    fn file_button(&mut self, ui: &mut egui::Ui, inp: &UiInput, named: bool, has_doc: bool, actions: &mut Vec<UiAction>) {
+        let name = ui.painter().layout_no_wrap(T::MenuFile.get().into(), semibold(BODY), Color32::PLACEHOLDER);
+        let (r, file) = ui.allocate_exact_size(vec2(if named { 62. + name.size().x } else { 40. }, 36.), Sense::click());
+        file.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, T::MenuFile.get()));
+        let f = motion::feedback(ui, &file, r, false);
+        motion::brand_mark(ui, Rect::from_center_size(r.left_center() + vec2(20., 0.), Vec2::splat(26. * f.scale)));
+        if named {
+            let h = name.size().y;
+            ui.painter().galley(r.left_center() + vec2(41., -h * 0.5), name, f.ink);
+            let caret = r.right_center() + vec2(-12., 1.2 * f.warmth);
+            icons::paint(ui.painter(), Rect::from_center_size(caret, Vec2::splat(11.)), Icon::Caret, *TEXT_DIM);
+        }
+        let file = file.on_hover_text(T::MenuFile.get()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        let id = Id::unique("file-actions");
+        super::scroll_menu(Popup::menu(&file).id(id), |ui| self.file_menu(ui, inp, has_doc, actions));
+        if take_keep_menu_open(ui.ctx()) {
+            Popup::open_id(ui.ctx(), id);
+        }
+    }
+
+    /// The modes in one row. The plate under the current one slides to the
+    /// next and takes its width on the way.
+    #[allow(clippy::too_many_arguments)]
+    fn modes(
+        &mut self,
+        ui: &mut egui::Ui,
+        strip: Rect,
+        widths: &[f32],
+        names: &[std::sync::Arc<egui::Galley>],
+        look: ModeLook,
+        inp: &UiInput,
+        actions: &mut Vec<UiAction>,
+    ) {
+        let mut left = strip.left();
+        let slots: Vec<Rect> = widths
+            .iter()
+            .map(|&w| {
+                let r = Rect::from_min_size(pos2(left, strip.top()), vec2(w, strip.height()));
+                left += w;
+                r
+            })
+            .collect();
+        let active = RibbonTab::ALL.iter().position(|m| *m == self.ribbon_tab).unwrap_or_default();
+        let x = motion::anim_f32(ui, Id::unique("mode-x"), slots[active].left() - strip.left(), motion::PANEL_S);
+        let w = motion::anim_f32(ui, Id::unique("mode-w"), slots[active].width(), motion::PANEL_S);
+        let plate = Rect::from_min_size(pos2(strip.left() + x, strip.top()), vec2(w, strip.height()));
+        motion::raised(ui.painter(), plate.shrink2(vec2(1., 1.)), theme::RADIUS);
+        for (i, tab) in RibbonTab::ALL.into_iter().enumerate() {
+            let selected = i == active;
+            let r = slots[i];
+            let resp = ui.interact(r, Id::unique(("mode", i)), Sense::click());
+            let hover = motion::hover_t(ui, resp.id, resp.hovered() || resp.has_focus());
+            let sel = motion::toggle_t(ui, resp.id, selected);
+            let down = motion::press(ui, &resp);
+            let p = ui.painter();
+            p.rect_filled(r.shrink(1. + down), theme::RADIUS, theme::HOVER.gamma_multiply(hover * (1. - sel)));
+            let ink = motion::mix(motion::mix(TEXT_DIM, TEXT, hover), TEXT_STRONG, sel);
+            let icon = motion::mix(ink, ACCENT, sel);
+            let (icon_x, text_x) = match look {
+                ModeLook::Full => (Some(r.left() + 21.), Some(r.left() + 36.)),
+                ModeLook::Text => (None, Some(r.left() + MODE_TEXT * 0.5)),
+                ModeLook::Icon(_) => (Some(r.center().x), None),
+            };
+            if let Some(x) = icon_x {
+                icons::paint(p, Rect::from_center_size(pos2(x, r.center().y), Vec2::splat(17. - down)), tab.icon(), icon);
+            }
+            if let Some(x) = text_x {
+                p.galley(pos2(x, r.center().y - names[i].size().y * 0.5), names[i].clone(), ink);
+            }
+            if resp.has_focus() {
+                p.rect_stroke(r.shrink(1.), theme::RADIUS, Stroke::new(1.5, *ACCENT), StrokeKind::Inside);
+            }
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, selected, tab.label()));
+            let tip = match (selected, tab, self.ribbon_open) {
+                (true, RibbonTab::Read, _) | (false, ..) => tab.label(),
+                (true, _, true) => T::TipCollapseRibbon.get(),
+                (true, _, false) => T::TipExpandRibbon.get(),
+            };
+            let quiet = tip == tab.label() && !matches!(look, ModeLook::Icon(_));
+            let resp = if quiet { resp } else { resp.on_hover_text(tip) };
+            if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                self.choose_mode(tab, inp.edit, actions);
             }
         }
     }
 
     fn overflow(&mut self, ui: &mut egui::Ui, inp: &UiInput, has_doc: bool, actions: &mut Vec<UiAction>) {
         // Overflow / full application menu (`--menu main`, `--menu main-view`, F10, Alt).
-        let menu_r = motion::icon_btn(ui, Icon::More, Vec2::splat(32.0), false, T::TipMenu.get());
+        let menu_r = motion::icon_btn(ui, Icon::More, BUTTON, false, T::TipMenu.get());
         let menu_popup_id = Id::unique("velor-main-menu-popup");
         if !matches!(inp.status, DocStatus::Loading { .. }) {
             if let Some(which @ ("main" | "main-view")) = self.open_menu {
@@ -168,106 +234,77 @@ impl Ui {
         self.ribbon_tab = tab;
         self.ribbon_open = tab != RibbonTab::Read;
     }
+}
 
-    pub(super) fn workspaces(&mut self, ui: &mut egui::Ui, inp: &UiInput, actions: &mut Vec<UiAction>) {
-        let full = ui.available_rect_before_wrap();
-        let height = mode_height(full.width(), full.height());
-        let labels = height > MODE_ICON;
-        // Theme and Settings stay at the foot. In a very short window only
-        // the modes above them scroll.
-        let foot = Rect::from_min_max(pos2(full.left(), full.bottom() - RAIL_FOOT + FOOT_GAP), full.max);
-        let mut feet = ui.new_child(UiBuilder::new().max_rect(foot).layout(Layout::top_down(Align::Center)));
-        feet.spacing_mut().item_spacing.y = MODE_GAP;
-        theme_button(&mut feet, actions);
-        if motion::icon_btn(&mut feet, Icon::Settings, BUTTON, self.settings.open, T::MenuSettings.get()).clicked() {
-            self.settings.toggle();
+/// Around the name of a mode: with its icon, and without.
+const MODE_FULL: f32 = 50.;
+const MODE_TEXT: f32 = 24.;
+
+#[derive(Clone, Copy)]
+enum ModeLook {
+    Full,
+    Text,
+    /// Icons alone, this wide each.
+    Icon(f32),
+}
+
+impl ModeLook {
+    fn width(self, text: f32) -> f32 {
+        match self {
+            Self::Full => text + MODE_FULL,
+            Self::Text => text + MODE_TEXT,
+            Self::Icon(w) => w,
         }
-        let modes = Rect::from_min_max(full.min, pos2(full.right(), foot.top() - FOOT_GAP));
-        let mut top = ui.new_child(UiBuilder::new().max_rect(modes).layout(Layout::top_down(Align::Center)));
-        ui.advance_cursor_after_rect(full);
-        egui::ScrollArea::vertical().id_salt("modes").auto_shrink(false).show(&mut top, |ui| {
-            ui.with_layout(Layout::top_down(Align::Center), |ui| {
-                ui.spacing_mut().item_spacing.y = MODE_GAP;
-                let w = ui.available_width();
-                if motion::icon_btn(ui, Icon::Sidebar, Vec2::splat(40.), self.sidebar, T::TipThumbnails.get()).clicked() {
-                    self.toggle_sidebar();
-                }
-                let (rule, _) = ui.allocate_exact_size(vec2(31., 18.), Sense::hover());
-                ui.painter().hline(rule.x_range(), rule.center().y, Stroke::new(1., *CHROME_EDGE));
-                let top = ui.next_widget_position().y;
-                let active = RibbonTab::ALL.iter().position(|m| *m == self.ribbon_tab).unwrap_or_default();
-                let offset = motion::anim_f32(ui, Id::unique("mode-position"), active as f32, 0.245);
-                let anchor = pos2(rule.center().x, top + offset * (height + MODE_GAP) + height * 0.5);
-                let active_rect = Rect::from_center_size(anchor, vec2(w, height - 1.));
-                ui.painter().rect_filled(active_rect, 14, *ACCENT_SOFT);
-                if theme::is_high_contrast() {
-                    ui.painter().rect_stroke(active_rect, 14, Stroke::new(1., *ACCENT), StrokeKind::Inside);
-                }
-                for tab in RibbonTab::ALL {
-                    let selected = self.ribbon_tab == tab;
-                    let (r, resp) = ui.allocate_exact_size(vec2(w, height), Sense::click());
-                    let hover = motion::hover_t(ui, resp.id, resp.hovered() || resp.has_focus());
-                    let sel = motion::toggle_t(ui, resp.id, selected);
-                    let down = motion::press(ui, &resp);
-                    let p = ui.painter();
-                    p.rect_filled(r.shrink(down * 2.), 13, theme::HOVER.gamma_multiply(hover * (1. - sel)));
-                    let ink = motion::mix(motion::mix(TEXT_DIM, TEXT_STRONG, hover), ACCENT, sel);
-                    let c = r.center() - vec2(0., if labels { 9.5 + hover * 2. } else { 0. });
-                    icons::paint(p, Rect::from_center_size(c, Vec2::splat(22.5 + sel + hover - down * 4.)), tab.icon(), ink);
-                    if labels {
-                        p.text(r.center() + vec2(0., 13.5), Align2::CENTER_CENTER, tab.label(), semibold(12.), ink);
-                    }
-                    if resp.has_focus() {
-                        p.rect_stroke(r.shrink(1.), 13, Stroke::new(1.5, *ACCENT), StrokeKind::Inside);
-                    }
-                    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, selected, tab.label()));
-                    if selected && tab == RibbonTab::Read {
-                        let id = Id::unique("reading-options");
-                        super::scroll_menu(Popup::menu(&resp).id(id).align(egui::RectAlign::RIGHT_START), |ui| read_menu(ui, inp, actions));
-                        if take_keep_menu_open(ui.ctx()) {
-                            Popup::open_id(ui.ctx(), id);
-                        }
-                    }
-                    let tip = if selected {
-                        match tab {
-                            RibbonTab::Read => T::ViewTools.get(),
-                            _ if self.ribbon_open => T::TipCollapseRibbon.get(),
-                            _ => T::TipExpandRibbon.get(),
-                        }
-                    } else {
-                        tab.label()
-                    };
-                    if resp.on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                        self.choose_mode(tab, inp.edit, actions);
-                    }
-                }
-            });
-        });
     }
 }
 
-/// The panel button and the rule under it, each followed by a gap.
-const RAIL_HEAD: f32 = 40. + MODE_GAP + 18. + MODE_GAP;
-/// Theme and Settings, and the gap that separates them from the modes.
-const RAIL_FOOT: f32 = FOOT_GAP + BUTTON.y + MODE_GAP + BUTTON.y;
-const FOOT_GAP: f32 = 12.;
-const MODE_GAP: f32 = 4.;
-const MODE_LABELLED: f32 = 65.;
-const MODE_ICON: f32 = 44.;
-/// Icon buttons shrink to this before the modes start to scroll.
-const MODE_MIN: f32 = 36.;
+/// The buttons at the right of the header that a window of this width has
+/// room for. The rest are in the menu beside them, which is always there.
+struct Tools {
+    settings: bool,
+    theme: bool,
+    export: bool,
+    print: bool,
+    save: bool,
+    undo: bool,
+}
 
-/// Height of one mode button. The labelled ones are taller, so they are
-/// used only when all modes fit between the head and the foot.
-fn mode_height(width: f32, height: f32) -> f32 {
-    let n = RibbonTab::ALL.len() as f32;
-    let room = height - RAIL_HEAD - RAIL_FOOT;
-    if width > 65. && room >= n * (MODE_LABELLED + MODE_GAP) {
-        MODE_LABELLED
-    } else {
-        ((room - (n - 1.) * MODE_GAP) / n).floor().clamp(MODE_MIN, MODE_ICON)
+impl Tools {
+    fn fitting(width: f32, editing: bool) -> Self {
+        Self {
+            settings: width >= 620.,
+            theme: width >= 940.,
+            export: width >= 880.,
+            print: width >= 700.,
+            save: width >= 400.,
+            undo: editing && width >= 780.,
+        }
+    }
+
+    /// Room to keep for them (menu and Find included).
+    fn width(&self) -> f32 {
+        let one = BUTTON.x + 2.;
+        let buttons = 2 + self.settings as u8 + self.theme as u8 + self.print as u8 + self.save as u8 + 2 * self.undo as u8;
+        f32::from(buttons) * one + if self.export { 128. } else { 0. }
     }
 }
+
+/// Every command by name: a field, since that is how it is used.
+fn palette_field(ui: &mut egui::Ui, width: f32, actions: &mut Vec<UiAction>) {
+    let (r, resp) = ui.allocate_exact_size(vec2(width, 32.), Sense::click());
+    let h = motion::hover_t(ui, resp.id, resp.hovered() || resp.has_focus());
+    let p = ui.painter();
+    let edge = if resp.has_focus() || theme::is_high_contrast() { *ACCENT } else { Color32::TRANSPARENT };
+    p.rect(r, theme::RADIUS, motion::mix(theme::HOVER, theme::PRESSED, h * 0.6), Stroke::new(1., edge), StrokeKind::Inside);
+    let ink = motion::mix(TEXT_DIM, TEXT, h);
+    p.text(r.left_center() + vec2(12., 0.), Align2::LEFT_CENTER, T::PaletteChip.get(), FontId::proportional(BODY), ink);
+    p.text(r.right_center() - vec2(12., 0.), Align2::RIGHT_CENTER, "Ctrl+K", FontId::proportional(theme::CAPTION), *TEXT_DIM);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, T::TipPalette.get()));
+    if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+        actions.push(UiAction::OpenPalette);
+    }
+}
+
 impl RibbonTab {
     fn icon(self) -> Icon {
         match self {
@@ -289,7 +326,7 @@ pub(super) fn theme_button(ui: &mut egui::Ui, actions: &mut Vec<UiAction>) {
     }
 }
 
-fn read_menu(ui: &mut egui::Ui, inp: &UiInput, actions: &mut Vec<UiAction>) {
+pub(super) fn read_menu(ui: &mut egui::Ui, inp: &UiInput, actions: &mut Vec<UiAction>) {
     ui.set_min_width(258.0);
     crate::readmode::menu(ui, crate::settings::get().reading, actions);
     crate::app::reflow_ui::menu_item(ui, true);
@@ -374,12 +411,11 @@ mod tests {
         assert_eq!(actions, [UiAction::Edit(EditAction::ToggleStrip)]);
     }
 
-    /// In a short window (a 1366 x 768 laptop at 125 %, or a larger
-    /// interface size) Settings and the theme button stay on screen and
-    /// work, the modes never run under them, and the modes drop their
-    /// labels before they would have to scroll.
+    /// At any window width (a large interface size makes it narrow too)
+    /// every mode is on screen, none runs under a neighbour, and Settings
+    /// can be reached.
     #[test]
-    fn rail_keeps_settings_reachable_in_short_windows() {
+    fn modes_and_settings_stay_reachable_at_every_width() {
         use crate::l10n::Lang;
         use egui::accesskit::Role;
         use pdfrust_core::kurbo::Size;
@@ -391,7 +427,8 @@ mod tests {
         let extras = crate::docextras::DocExtras::default();
         let status = DocStatus::Ready { name: "report.pdf".into() };
         let info = super::super::DocInfo { path: "C:/docs/report.pdf".into(), bytes: Some(12345) };
-        for height in [400., 430., 445., 470., 500., 540., 576., 600., 900.] {
+        for (width, lang) in [280., 400., 560., 640., 700., 780., 880., 940., 1100., 1280., 1920.].into_iter().flat_map(|w| [(w, Lang::En), (w, Lang::Hr)]) {
+            crate::l10n::set_lang(lang);
             let ctx = egui::Context::default();
             crate::theme::setup(&ctx);
             ctx.enable_accesskit();
@@ -399,7 +436,7 @@ mod tests {
             vp.set_layout(Some(Arc::new(pdfrust_core::DocLayout::vertical([Size::new(612.0, 792.0); 3], 8.0, 8.0))));
             vp.set_size(900.0, 500.0);
             let mut state = Ui::new();
-            let mut frame = |events: Vec<egui::Event>| {
+            let mut frame = |state: &mut super::super::Ui, events: Vec<egui::Event>| {
                 let input = UiInput {
                     status: &status,
                     hud: None,
@@ -430,7 +467,7 @@ mod tests {
                     extras: &extras,
                     comments: None,
                 };
-                let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(1000., height));
+                let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(width, 600.));
                 let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
                 let mut actions = Vec::new();
                 let mut out = ctx.run_ui(raw, |ui| {
@@ -439,32 +476,46 @@ mod tests {
                 out.textures_delta.clear();
                 out.platform_output.accesskit_update.unwrap().nodes
             };
-            let nodes = frame(Vec::new());
+            let nodes = frame(&mut state, Vec::new());
             let bounds = |n: &egui::accesskit::Node| {
                 let b = n.bounds().unwrap();
                 Rect::from_min_max(egui::pos2(b.x0 as f32, b.y0 as f32), egui::pos2(b.x1 as f32, b.y1 as f32))
             };
             let find = |t: T| nodes.iter().find(|(_, n)| n.role() == Role::Button && named(n, t)).map(|(_, n)| bounds(n));
-            let settings = find(T::MenuSettings).unwrap_or_else(|| panic!("no Settings button at {height}"));
-            let theme = find(T::TipSwitchLight).or_else(|| find(T::TipSwitchDark)).expect("theme button");
-            for (what, r) in [("Settings", settings), ("theme", theme)] {
-                assert!(r.top() >= 0. && r.bottom() <= height, "{what} {r:?} is outside a {height} px window");
+            let mut row: Vec<Rect> = nodes.iter().filter(|(_, n)| n.role() == Role::Tab).map(|(_, n)| bounds(n)).collect();
+            assert_eq!(row.len(), RibbonTab::ALL.len());
+            for t in [T::MenuFile, T::TipThumbnails, T::TipFind, T::TipMenu] {
+                row.push(find(t).unwrap_or_else(|| panic!("no {} at {width}", t.get())));
             }
-            let modes: Vec<Rect> = nodes.iter().filter(|(_, n)| n.role() == Role::Tab).map(|(_, n)| bounds(n)).collect();
-            assert_eq!(modes.len(), RibbonTab::ALL.len());
-            // Below about 430 px even the smallest icons have to scroll.
-            if height >= 430. {
-                let last = modes.iter().map(|r| r.bottom()).fold(0., f32::max);
-                assert!(last <= theme.top(), "modes end at {last}, the theme button starts at {} ({height} px)", theme.top());
+            row.extend([T::TipPrint, T::TipPalette, T::MenuSettings, T::TipSwitchDark, T::TipSwitchLight].into_iter().filter_map(find));
+            row.sort_by(|a, b| a.left().total_cmp(&b.left()));
+            assert!(row[0].left() >= 0. && row.last().unwrap().right() <= width, "{width}: {row:?}");
+            for pair in row.windows(2) {
+                assert!(pair[0].right() <= pair[1].left() + 0.5, "{width} {lang:?}: {pair:?} overlap");
             }
-            let sizes = if height >= 600. { MODE_LABELLED..=MODE_LABELLED } else { MODE_MIN..=MODE_ICON };
-            assert!(modes.iter().all(|r| sizes.contains(&r.height().round())), "{height} px: {modes:?}");
+            // Below this it is in the menu.
+            let Some(settings) = find(T::MenuSettings) else {
+                assert!(width < 640.);
+                continue;
+            };
 
             let p = settings.center();
             let press = |pressed| egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
-            frame(vec![egui::Event::PointerMoved(p), press(true)]);
-            frame(vec![press(false)]);
-            assert!(state.settings.open, "Settings did not open at {height} px");
+            frame(&mut state, vec![egui::Event::PointerMoved(p), press(true)]);
+            frame(&mut state, vec![press(false)]);
+            assert!(state.settings.open, "Settings did not open at {width} px");
+            state.settings.toggle();
+
+            // A mode brings its tools, and one more click puts them away.
+            for open in [true, false] {
+                let nodes = frame(&mut state, Vec::new());
+                let edit = nodes.iter().find(|(_, n)| n.role() == Role::Tab && n.label() == Some(RibbonTab::Edit.label())).unwrap();
+                let p = bounds(&edit.1).center();
+                let press = |pressed| egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+                frame(&mut state, vec![egui::Event::PointerMoved(p), press(true)]);
+                frame(&mut state, vec![press(false)]);
+                assert!(state.ribbon_tab == RibbonTab::Edit && state.ribbon_open == open, "{width} px, {open}");
+            }
         }
     }
 }

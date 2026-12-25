@@ -110,7 +110,7 @@ pub fn redact_menu_body(ui: &mut egui::Ui, st: UiState, actions: &mut Vec<UiActi
         }
     });
     if marks > 0 {
-        ui.label(RichText::new(RT::MenuMarks.fill(&[&marks])).size(11.5).color(TEXT_DIM));
+        ui.label(RichText::new(RT::MenuMarks.fill(&[&marks])).size(crate::theme::CAPTION).color(TEXT_DIM));
     }
     ui.separator();
     ui.add_enabled_ui(marks > 0 && !st.rewriting, |ui| {
@@ -156,7 +156,7 @@ fn banner(ctx: &egui::Context, id: &str, at: Pos2, text: &str, detail: Option<&[
             if let Some(d) = detail.filter(|d| !d.is_empty()) {
                 ui.collapsing(T::Details.get(), |ui| {
                     for l in d.iter().take(20) {
-                        ui.label(RichText::new(l).size(11.5).color(TEXT_DIM));
+                        ui.label(RichText::new(l).size(crate::theme::CAPTION).color(TEXT_DIM));
                     }
                 });
             }
@@ -213,7 +213,7 @@ fn dim(ui: &mut egui::Ui, s: &str) {
 }
 
 fn title(ui: &mut egui::Ui, s: &str) {
-    ui.add(egui::Label::new(RichText::new(s).size(16.0).color(TEXT)).wrap());
+    ui.add(egui::Label::new(RichText::new(s).size(crate::theme::SUBTITLE).color(TEXT)).wrap());
 }
 
 fn dialog(ctx: &egui::Context, d: &mut FormDialog, pages: usize, actions: &mut Vec<UiAction>) {
@@ -468,7 +468,7 @@ fn designer(ctx: &egui::Context, ed: &mut Editor, g: &crate::editui::Geometry, a
         if let Some(n) = b.order {
             let c = egui::pos2(b.rect.left() + 9.0, b.rect.top() + 9.0);
             painter.circle_filled(c, 8.0, *ACCENT);
-            painter.text(c, Align2::CENTER_CENTER, (n + 1).to_string(), FontId::proportional(10.5), Color32::WHITE);
+            painter.text(c, Align2::CENTER_CENTER, (n + 1).to_string(), FontId::proportional(crate::theme::CAPTION), Color32::WHITE);
         } else if b.rect.height() >= 10.0 && b.rect.width() >= 24.0 {
             let font = FontId::proportional((b.rect.height() * 0.45).clamp(8.0, 11.0));
             let galley = painter.layout(b.name.clone(), font, if b.selected { *ACCENT } else { Color32::from_rgb(40, 70, 140) }, b.rect.width() - 4.0);
@@ -484,7 +484,7 @@ fn designer(ctx: &egui::Context, ed: &mut Editor, g: &crate::editui::Geometry, a
             crate::editui::popup_frame(ctx).show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
-                    ui.label(RichText::new(T::DesignBar.get()).color(TEXT_DIM).size(12.0));
+                    ui.label(RichText::new(T::DesignBar.get()).color(TEXT_DIM).size(crate::theme::LABEL));
                     gap(ui);
                     for t in DesignTool::ALL {
                         if t == DesignTool::TabOrder {
@@ -526,7 +526,7 @@ fn designer(ctx: &egui::Context, ed: &mut Editor, g: &crate::editui::Geometry, a
                         let n = d.selection().len();
                         ui.menu_button(T::DAlign.get(), |ui| {
                             ui.set_min_width(200.0);
-                            ui.label(RichText::new(T::DSelectedCount.fill(&[&n])).size(11.5).color(TEXT_DIM));
+                            ui.label(RichText::new(T::DSelectedCount.fill(&[&n])).size(crate::theme::CAPTION).color(TEXT_DIM));
                             for (i, a) in crate::forms::Align::ALL.into_iter().enumerate() {
                                 if i == 3 || i == 6 {
                                     ui.separator();
@@ -633,7 +633,7 @@ fn props(ui: &mut egui::Ui, p: &mut PropsEdit, cmd: &mut Vec<FormCmd>) {
         ui.end_row();
     });
     if matches!(p.kind, K::Combo | K::List) {
-        ui.label(RichText::new(T::POptions.get()).color(TEXT_DIM).size(12.0));
+        ui.label(RichText::new(T::POptions.get()).color(TEXT_DIM).size(crate::theme::LABEL));
         ui.add(egui::TextEdit::multiline(&mut p.options).desired_rows(3).desired_width(280.0));
     }
     ui.horizontal_wrapped(|ui| {
@@ -693,7 +693,7 @@ pub fn field_extras(ctx: &egui::Context, f: &crate::edit::FieldFocus, rect: Rect
                     .inner_margin(Margin::symmetric(6, 3))
                     .show(ui, |ui| {
                         ui.set_max_width(rect.width().max(220.0));
-                        ui.add(egui::Label::new(RichText::new(crate::edit::text::annot_message(e)).size(12.0).color(Color32::from_rgb(150, 30, 20))).wrap());
+                        ui.add(egui::Label::new(RichText::new(crate::edit::text::annot_message(e)).size(crate::theme::LABEL).color(Color32::from_rgb(150, 30, 20))).wrap());
                     });
             });
         covers.push(r.response.rect.intersect(clip));

@@ -65,6 +65,8 @@
         'hayro-font'      = 'Modified copy (vendor/hayro-font, see "Modified components").'
         'hayro-interpret' = 'Modified copy (vendor/hayro-interpret, see "Modified components").'
         'hayro-syntax'    = 'Modified copy (vendor/hayro-syntax, see "Modified components").'
+        'vello'           = 'Modified copy (vendor/vello, see "Modified components").'
+        'wgpu-hal'        = 'Modified copy (vendor/wgpu-hal, see "Modified components").'
     }
 
     # The "Additional notices" part, in this order. `Texts`: license texts
@@ -77,9 +79,15 @@
         @{
             Title = 'Fonts built into Velor'
             Text  = @'
-egui's default fonts (package epaint_default_fonts 0.37.0, folder fonts/)
-are compiled into Velor.exe; Velor draws text with Segoe UI where Windows
-has it and falls back to these:
+The text of Velor's own windows is drawn with Manrope (Manrope.ttf and
+Manrope-ext.ttf in crates/pdfrust-app/assets/fonts), Copyright 2019 The
+Manrope Project Authors (https://github.com/googlefonts/manrope), SIL Open
+Font License 1.1. The files are modified: split into two subsets, with
+figures of equal width and without the other typographic features.
+
+Characters Manrope lacks come from Segoe UI where Windows has it, then
+from egui's default fonts (package epaint_default_fonts 0.37.0, folder
+fonts/), which are compiled into Velor.exe:
 
   * Ubuntu Light (Ubuntu-Light.ttf). Copyright 2011 Canonical Ltd.
     Licensed under the Ubuntu Font Licence 1.0.
@@ -96,6 +104,7 @@ built in only with its feature monochrome_emoji_fonts; their licenses are
 listed too.
 '@
             Texts = @(
+                @{ Title = 'SIL Open Font License 1.1 (Manrope)'; Path = 'crates/pdfrust-app/assets/fonts/OFL.txt' }
                 @{ Title = 'Ubuntu Font Licence 1.0 (Ubuntu Light)'; Package = 'epaint_default_fonts'; File = 'fonts/UFL.txt' }
                 @{ Title = 'Hack: MIT License and Bitstream Vera License'; Package = 'epaint_default_fonts'; File = 'fonts/Hack-Regular.txt' }
                 @{ Title = 'egui-icons (subset of emoji-icon-font)'; Package = 'epaint_default_fonts'; File = 'fonts/egui-icons.txt' }
@@ -114,6 +123,12 @@ fallback, annotation appearances, hardening and fixes) are marked
 "pdfrust:" in the changed source files and listed in each copy's
 README.pdfrust.md. The license texts are those of the unmodified packages
 (see "Components").
+
+vello 0.12.0 (Copyright (c) the Vello Authors, Apache-2.0 OR MIT,
+https://github.com/linebender/vello) and wgpu-hal 30.0.2 (Copyright (c) The
+gfx-rs developers, MIT OR Apache-2.0, https://github.com/gfx-rs/wgpu) are
+built from modified copies too (smaller working buffers; compiled DirectX 12
+shaders kept on disk), marked and listed the same way.
 '@
         }
         @{

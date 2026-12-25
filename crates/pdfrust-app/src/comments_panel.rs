@@ -236,7 +236,7 @@ pub fn show_with(
         ui.vertical_centered(|ui| {
             ui.label(RichText::new(T::CommentsNone.get()).color(*TEXT_DIM));
             ui.add_space(4.0);
-            ui.label(RichText::new(T::CommentsNoneHint.get()).size(11.5).color(*TEXT_DISABLED));
+            ui.label(RichText::new(T::CommentsNoneHint.get()).size(crate::theme::CAPTION).color(*TEXT_DISABLED));
         });
     } else if rows.is_empty() {
         ui.add_space(16.0);
@@ -249,7 +249,7 @@ pub fn show_with(
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     ui.add_space(8.0);
-                    ui.label(RichText::new(heading(*p)).size(11.5).strong().color(*TEXT_DIM));
+                    ui.label(RichText::new(heading(*p)).size(crate::theme::CAPTION).strong().color(*TEXT_DIM));
                 });
             }
             card(ui, c, data, &mut st, label, &mut act);
@@ -279,14 +279,14 @@ fn card(ui: &mut egui::Ui, c: &Comment, data: &CommentsData, st: &mut State, lab
             ui.label(RichText::new(who).strong().color(*TEXT)).on_hover_text(type_name(c));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if st.sort != CommentSort::Position {
-                    ui.label(RichText::new(T::PageShort.fill(&[&label(c.page)])).size(11.0).color(*TEXT_DIM));
+                    ui.label(RichText::new(T::PageShort.fill(&[&label(c.page)])).size(crate::theme::CAPTION).color(*TEXT_DIM));
                 }
             });
         });
         let date = date_text(c.modified_unix);
         ui.horizontal(|ui| {
             if !date.is_empty() {
-                ui.label(RichText::new(date).size(11.0).color(*TEXT_DIM));
+                ui.label(RichText::new(date).size(crate::theme::CAPTION).color(*TEXT_DIM));
             }
             if let Some(s) = c.review_state().filter(|s| *s != "None") {
                 let color = match s {
@@ -294,7 +294,7 @@ fn card(ui: &mut egui::Ui, c: &Comment, data: &CommentsData, st: &mut State, lab
                     "Rejected" => DANGER.get(),
                     _ => TEXT_DIM.get(),
                 };
-                ui.label(RichText::new(state_label(s)).size(11.0).color(color).strong());
+                ui.label(RichText::new(state_label(s)).size(crate::theme::CAPTION).color(color).strong());
             }
         });
         if st.editing == Some(c.id) {
@@ -360,7 +360,7 @@ fn card(ui: &mut egui::Ui, c: &Comment, data: &CommentsData, st: &mut State, lab
                     st.edit = c.contents.clone();
                     st.focus = 4;
                 }
-                if ui.add(Button::new(RichText::new(T::Delete.get()).size(11.5).color(*DANGER)).frame(false)).clicked() {
+                if ui.add(Button::new(RichText::new(T::Delete.get()).size(crate::theme::CAPTION).color(*DANGER)).frame(false)).clicked() {
                     act(CommentCmd::Delete { page: c.page, id: c.id });
                 }
             });
@@ -390,8 +390,8 @@ fn reply_row(ui: &mut egui::Ui, page: usize, r: &Comment, depth: usize, st: &mut
         let block = ui.vertical(|ui| {
             ui.horizontal(|ui| {
                 let who = if r.author.is_empty() { T::NoAuthor.get() } else { r.author.as_str() };
-                ui.label(RichText::new(who).size(12.0).strong().color(*TEXT));
-                ui.label(RichText::new(date_text(r.modified_unix)).size(10.5).color(*TEXT_DIM));
+                ui.label(RichText::new(who).size(crate::theme::LABEL).strong().color(*TEXT));
+                ui.label(RichText::new(date_text(r.modified_unix)).size(crate::theme::CAPTION).color(*TEXT_DIM));
             });
             if st.editing == Some(r.id) {
                 let mut text = std::mem::take(&mut st.edit);
@@ -432,7 +432,7 @@ fn reply_row(ui: &mut egui::Ui, page: usize, r: &Comment, depth: usize, st: &mut
 }
 
 fn small(ui: &mut egui::Ui, label: &str) -> egui::Response {
-    ui.add(Button::new(RichText::new(label).size(11.5).color(*TEXT_DIM)).frame(false))
+    ui.add(Button::new(RichText::new(label).size(crate::theme::CAPTION).color(*TEXT_DIM)).frame(false))
 }
 
 /// A text box with Done / Cancel; `done(Some(text))` or `done(None)`.

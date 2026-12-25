@@ -1,5 +1,4 @@
-//! The library and creation desk. No document surfaces are constructed here.
-mod folio;
+//! The start screen: recent documents, and making new ones.
 use super::{display_name, UiAction};
 use crate::{
     create_export::Create,
@@ -8,9 +7,9 @@ use crate::{
     motion,
     pagetools::Tool,
     recent::Entry,
-    theme::{self, semibold, ACCENT, ACCENT_FILL, CHROME_BG, CHROME_EDGE, HOVER, ON_ACCENT_FILL, SURFACE_BG, TEXT, TEXT_DIM, TEXT_STRONG},
+    theme::{self, semibold, ACCENT, ACCENT_FILL, CANVAS_BG, CHROME_BG, ON_ACCENT_FILL, TEXT, TEXT_DIM, TEXT_STRONG},
 };
-use egui::{pos2, vec2, Align, Align2, Color32, CursorIcon, FontId, Id, Layout, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2};
+use egui::{pos2, vec2, Align, Align2, Color32, CursorIcon, FontId, Id, Layout, Painter, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2};
 
 pub(super) enum Local {
     Settings,
@@ -19,21 +18,21 @@ pub(super) enum Local {
 
 fn item(ui: &mut Ui, icon: Icon, label: T, tip: T, key: &str) -> bool {
     let w = ui.available_width();
-    let (r, res) = ui.allocate_exact_size(vec2(w, 42.), Sense::click());
+    let (r, res) = ui.allocate_exact_size(vec2(w, 36.), Sense::click());
     let f = motion::feedback(ui, &res, r, false);
     let name = label.get();
     let compact = w < 145.;
     let p = ui.painter();
-    let c = if compact { r.center() } else { r.left_center() + vec2(21., 0.) };
-    let ink = motion::mix(TEXT_DIM, ACCENT, f.warmth);
-    icons::paint(p, Rect::from_center_size(c, Vec2::splat(20. * f.scale)), icon, ink);
+    let c = if compact { r.center() } else { r.left_center() + vec2(20., 0.) };
+    let ink = motion::mix(TEXT_DIM, TEXT, f.warmth);
+    icons::paint(p, Rect::from_center_size(c, Vec2::splat(18. * f.scale)), icon, ink);
     if !compact {
-        p.text(r.left_center() + vec2(43. + f.warmth * 2., 0.), Align2::LEFT_CENTER, name, FontId::proportional(14.5), f.ink);
+        p.text(r.left_center() + vec2(40., 0.), Align2::LEFT_CENTER, name, FontId::proportional(theme::BODY), f.ink);
         if !key.is_empty() {
-            let title = p.layout_no_wrap(name.into(), FontId::proportional(14.5), Color32::PLACEHOLDER);
+            let title = p.layout_no_wrap(name.into(), FontId::proportional(theme::BODY), Color32::PLACEHOLDER);
             let extra = if key == "F1" { 24. } else { 51. };
             if 63. + title.size().x + extra < w {
-                motion::paint_kbd(p, r.right() - 10., c.y, key);
+                p.text(r.right_center() - vec2(10., 0.), Align2::RIGHT_CENTER, key, FontId::proportional(theme::CAPTION), *TEXT_DIM);
             }
         }
     }
@@ -43,10 +42,10 @@ fn item(ui: &mut Ui, icon: Icon, label: T, tip: T, key: &str) -> bool {
 }
 
 fn group(ui: &mut Ui, label: T) {
-    ui.add_space(19.);
+    ui.add_space(16.);
     if ui.available_width() > 140. {
         let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.), Sense::hover());
-        ui.painter().text(r.left_center() + vec2(12., 0.), Align2::LEFT_CENTER, label.get(), semibold(12.5), *TEXT_DIM);
+        ui.painter().text(r.left_center() + vec2(12., 0.), Align2::LEFT_CENTER, label.get(), semibold(theme::LABEL), *TEXT_DIM);
     } else {
         ui.separator();
     }
@@ -57,15 +56,15 @@ fn desk(ui: &mut Ui, actions: &mut Vec<UiAction>) -> Option<Local> {
     ui.spacing_mut().item_spacing.y = 2.;
     let w = ui.available_width();
     let compact = w < 145.;
-    let (head, _) = ui.allocate_exact_size(vec2(w, 69.), Sense::hover());
+    let (head, _) = ui.allocate_exact_size(vec2(w, 54.), Sense::hover());
     let c = if compact { head.center() } else { head.left_center() + vec2(22., 0.) };
-    motion::brand_mark(ui, Rect::from_center_size(c, Vec2::splat(37.)));
+    motion::brand_mark(ui, Rect::from_center_size(c, Vec2::splat(28.)));
     if !compact {
-        ui.painter().text(c + vec2(28., -1.), Align2::LEFT_CENTER, "Velor", semibold(24.), *TEXT_STRONG);
+        ui.painter().text(c + vec2(23., 0.), Align2::LEFT_CENTER, "Velor", semibold(theme::TITLE), *TEXT_STRONG);
     }
-    ui.add_space(11.);
-    let r = Rect::from_min_size(ui.next_widget_position(), vec2(w, 42.));
-    ui.painter().rect(r, 10, *CHROME_BG, Stroke::new(1., *CHROME_EDGE), StrokeKind::Inside);
+    ui.add_space(6.);
+    let r = Rect::from_min_size(ui.next_widget_position(), vec2(w, 36.));
+    ui.painter().rect_filled(r, theme::RADIUS, *theme::HOVER);
     if item(ui, Icon::Search, T::PaletteChip, T::TipPalette, "Ctrl+K") {
         actions.push(UiAction::OpenPalette);
     }
@@ -87,7 +86,7 @@ fn desk(ui: &mut Ui, actions: &mut Vec<UiAction>) -> Option<Local> {
     if item(ui, Icon::Compare, T::ToolCompareTitle, T::ToolCompareDesc, "") {
         crate::app::compare_ui::request_open();
     }
-    ui.add_space((ui.available_height() - 103.).max(17.));
+    ui.add_space((ui.available_height() - 80.).max(17.));
     if item(ui, Icon::Keyboard, T::MenuShortcuts, T::MenuShortcuts, "F1") {
         local = Some(Local::Shortcuts)
     }
@@ -99,173 +98,215 @@ fn desk(ui: &mut Ui, actions: &mut Vec<UiAction>) -> Option<Local> {
 
 pub(super) fn show(ui: &mut Ui, rect: Rect, recent: &[Entry], actions: &mut Vec<UiAction>) -> Option<Local> {
     let p = ui.painter_at(rect);
-    let width = if rect.width() < 655. { 70. } else { (rect.width() * 0.227).clamp(216., 268.) };
+    let width = if rect.width() < 655. { 60. } else { (rect.width() * 0.21).clamp(204., 252.) };
     let side = Rect::from_min_size(rect.min, vec2(width, rect.height()));
-    p.rect_filled(rect, 0, *CHROME_BG);
-    p.rect_filled(side, 0, *SURFACE_BG);
-    p.vline(side.right(), side.y_range(), Stroke::new(1., *CHROME_EDGE));
-    let rail = side.shrink2(vec2(if width < 100. { 10. } else { 16. }, 9.));
+    p.rect_filled(side, 0, *CHROME_BG);
+    let room = Rect::from_min_max(pos2(side.right(), rect.top()), rect.max);
+    p.rect_filled(room, 0, *CANVAS_BG);
+    let rail = side.shrink2(vec2(if width < 100. { 8. } else { 12. }, 8.));
     let local = ui
         .scope_builder(UiBuilder::new().max_rect(rail).layout(Layout::top_down(Align::Min)), |ui| {
             ui.set_clip_rect(rail);
             egui::ScrollArea::vertical().id_salt("new-file-actions").auto_shrink(false).show(ui, |ui| desk(ui, actions)).inner
         })
         .inner;
-    let room = Rect::from_min_max(pos2(side.right(), rect.top()), rect.max);
-    let w = (room.width() - if room.width() > 530. { 92. } else { 30. }).clamp(1., 880.);
-    let x = room.center().x;
-    let empty = recent.is_empty();
-    let full = empty || room.width() < 580.;
-    let height = if empty {
-        (room.height() - 90.).clamp(160., 418.)
-    } else if full {
-        156.
+    if recent.is_empty() {
+        invitation(ui, room, actions);
     } else {
-        192.
-    };
-    let y = if empty { room.center().y } else { room.top() + height * 0.5 + 43. };
-    let slot = Rect::from_center_size(pos2(x, y), vec2(w, height));
-    let action = if full { Rect::from_center_size(slot.center(), vec2(w.min(380.), height)) } else { slot };
-    let res = ui.interact(action, ui.scope_id().with("open-from-library"), Sense::click());
-    let h = motion::hover_t(ui, res.id, res.hovered() || res.has_focus());
-    let down = motion::press(ui, &res);
-    let enter = motion::entrance(ui, res.id, 0.54);
-    let image = if empty {
-        ((height - 145.) / 225.).clamp(0., 1.16).min(w / 326.)
-    } else if full {
-        0.
-    } else {
-        0.77
-    };
-    let base = if empty {
-        y + image * 105. - 62.
-    } else if full {
-        y - 43.
-    } else {
-        y - 48.
-    };
-    let anchor = if full { Align2::CENTER_CENTER } else { Align2::LEFT_CENTER };
-    let left = if full { x } else { slot.left() };
-    if image > 0.18 {
-        let mid = if full { pos2(x, base - 127. * image) } else { pos2(slot.right() - 128., slot.center().y) };
-        let lean = ui.input(|i| i.pointer.hover_pos()).map_or(0., |pt| ((pt.x - mid.x) / 200.).clamp(-1., 1.));
-        let lean = motion::anim_f32(ui, res.id.with("lean"), if motion::enabled() { lean * h } else { 0. }, 0.21);
-        if theme::is_high_contrast() {
-            icons::paint(&p, Rect::from_center_size(mid, Vec2::splat(98. * image)), Icon::Open, *TEXT);
-        } else {
-            folio::paint(&p, mid, image, enter, h - down * 0.6, lean);
-        }
-    }
-    let narrow = w < 345.;
-    let title = if height < 196. || narrow { 25. } else { 34. };
-    let draw_title = height >= 183. || empty;
-    if draw_title {
-        p.text(pos2(left, base + 6. * (1. - enter)), anchor, T::WelcomeTitle.get(), semibold(title), *TEXT_STRONG);
-    }
-    if height > 215. || !full {
-        p.text(pos2(left, base + 37.), anchor, T::WelcomeHint.get(), FontId::proportional(if narrow { 13. } else { 15. }), *TEXT_DIM);
-    }
-    let label = p.layout_no_wrap(T::WelcomeOpen.get().into(), semibold(15.), *ON_ACCENT_FILL);
-    let keys = w > 280.;
-    let bw = (label.size().x + if keys { 132. } else { 69. }).min(w);
-    let by = if !draw_title {
-        y + 7.
-    } else if height < 216. && full {
-        base + 57.
-    } else {
-        base + 98.
-    };
-    let center = pos2(if full { x } else { left + bw * 0.5 }, by - h * 2. + down * 3.);
-    let b = Rect::from_center_size(center, vec2(bw, 48.)).shrink(down * 1.35);
-    if !theme::is_high_contrast() {
-        p.add(egui::epaint::Shadow { offset: [0, 5], blur: 15, spread: 0, color: ACCENT_FILL.gamma_multiply(0.18 + 0.12 * h) }.as_shape(b, 13));
-    }
-    p.rect_filled(b, 13, motion::mix(ACCENT_FILL, Color32::BLACK, 0.09 * h + 0.14 * down));
-    if res.has_focus() {
-        p.rect_stroke(b.expand(3.), 15, Stroke::new(2., *ACCENT), StrokeKind::Outside);
-    }
-    icons::paint(&p, Rect::from_center_size(center - vec2(bw * 0.5 - 26., 0.), Vec2::splat(21.)), Icon::Open, *ON_ACCENT_FILL);
-    p.galley(pos2(center.x - bw * 0.5 + 46., center.y - label.size().y * 0.5), label, *ON_ACCENT_FILL);
-    if keys {
-        let k = Rect::from_center_size(center + vec2(bw * 0.5 - 39., 0.), vec2(49., 23.));
-        p.rect_filled(k, 6, ON_ACCENT_FILL.gamma_multiply(0.14));
-        p.text(k.center(), Align2::CENTER_CENTER, "Ctrl+O", FontId::proportional(11.5), *ON_ACCENT_FILL);
-    }
-    res.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, T::TipOpen.get()));
-    if res.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-        actions.push(UiAction::OpenDialog);
-    }
-    if !empty {
-        let list = Rect::from_min_max(pos2(slot.left(), slot.bottom() + 9.), pos2(slot.right(), room.bottom()));
-        ui.scope_builder(UiBuilder::new().max_rect(list).layout(Layout::top_down(Align::Min)), |ui| {
-            ui.set_clip_rect(list);
-            egui::ScrollArea::vertical().id_salt("library").auto_shrink(false).show(ui, |ui| library(ui, recent, actions));
-        });
+        let margin = if room.width() > 620. { 40. } else { 18. };
+        let w = (room.width() - 2. * margin).clamp(1., 1180.);
+        let area = Rect::from_min_max(pos2(room.center().x - w * 0.5, room.top() + 58.), pos2(room.center().x + w * 0.5, room.bottom()));
+        ui.scope_builder(UiBuilder::new().max_rect(area).layout(Layout::top_down(Align::Min)), |ui| shelf(ui, recent, actions));
     }
     local
 }
 
-fn library(ui: &mut Ui, recent: &[Entry], actions: &mut Vec<UiAction>) {
+/// The colours on a sheet of paper: paper is white in the dark theme too.
+fn ink(c: theme::ThemeColor) -> Color32 {
+    if theme::is_high_contrast() {
+        c.get()
+    } else {
+        c.of(true)
+    }
+}
+
+/// A sheet of paper lying on the desk, `lift` points above it.
+fn sheet(p: &Painter, r: Rect, lift: f32) {
+    if theme::is_high_contrast() {
+        p.rect(r, 2, *theme::CARD_BG, Stroke::new(1., *TEXT), StrokeKind::Inside);
+        return;
+    }
+    for (dy, blur, k) in [(1., 3., 0.7), (4. + lift, 16. + 2. * lift, 0.8)] {
+        let shade = theme::SHADOW.gamma_multiply(k);
+        p.add(egui::epaint::Shadow { offset: [0, dy as i8], blur: blur as u8, spread: 0, color: shade }.as_shape(r, 2));
+    }
+    p.rect_filled(r, 2, Color32::WHITE);
+}
+
+/// Nothing opened yet: a blank sheet, trimmed and ready, with the invitation
+/// printed on it. The whole sheet opens the file dialog.
+fn invitation(ui: &mut Ui, room: Rect, actions: &mut Vec<UiAction>) {
+    const RATIO: f32 = std::f32::consts::SQRT_2;
+    let h = (room.height() - 150.).clamp(190., 520.).min((room.width() - 90.).max(150.) * RATIO);
+    let size = vec2((h / RATIO).max((room.width() - 60.).min(250.)), h);
+    let id = ui.scope_id().with("open-from-library");
+    let enter = motion::entrance(ui, id, 0.5);
+    let rest = Rect::from_center_size(room.center() + vec2(0., 12. * (1. - enter)), size);
+    let res = ui.interact(rest, id, Sense::click());
+    let hover = motion::hover_t(ui, res.id, res.hovered() || res.has_focus());
+    let lift = 5. * hover * (1. - motion::press(ui, &res));
+    let r = rest.translate(vec2(0., -lift));
+    let mut p = ui.painter_at(room);
+    p.multiply_opacity(enter);
+
+    // Crop marks draw outwards from the corners of the trimmed sheet.
+    let mark = Stroke::new(1., motion::mix(CANVAS_BG, TEXT_DIM, 0.75));
+    for (corner, dx, dy) in [(rest.left_top(), -1., -1.), (rest.right_top(), 1., -1.), (rest.left_bottom(), -1., 1.), (rest.right_bottom(), 1., 1.)] {
+        for axis in [vec2(dx, 0.), vec2(0., dy)] {
+            p.line_segment([corner + axis * 9., corner + axis * (9. + 17. * enter)], mark);
+        }
+    }
+    sheet(&p, r, lift);
+
+    let pad = (size.x * 0.11).clamp(20., 40.);
+    let inner = r.shrink(pad);
+    let big = if size.x < 290. { theme::TITLE } else { 30. };
+    let title = p.layout(T::WelcomeTitle.get().into(), semibold(big), ink(TEXT_STRONG), inner.width());
+    let hint = p.layout(T::WelcomeHint.get().into(), FontId::proportional(theme::BODY), ink(TEXT_DIM), inner.width());
+    let y = inner.top() + title.size().y + 10.;
+    p.galley(inner.left_top(), title, ink(TEXT_STRONG));
+    p.galley(pos2(inner.left(), y), hint, ink(TEXT_DIM));
+
+    let label = p.layout_no_wrap(T::WelcomeOpen.get().into(), semibold(theme::BODY), ink(ON_ACCENT_FILL));
+    let keys = p.layout_no_wrap("Ctrl+O".into(), FontId::proportional(theme::LABEL), ink(TEXT_DIM));
+    let b = Rect::from_min_size(inner.left_bottom() - vec2(0., 40.), vec2(label.size().x + 36., 40.));
+    p.rect_filled(b, theme::RADIUS, motion::mix(ink(ACCENT_FILL), Color32::BLACK, 0.14 * hover));
+    p.galley(b.center() - label.size() * 0.5, label, ink(ON_ACCENT_FILL));
+    if b.right() + 14. + keys.size().x <= inner.right() {
+        p.galley(pos2(b.right() + 14., b.center().y - keys.size().y * 0.5), keys, ink(TEXT_DIM));
+    }
+    if res.has_focus() {
+        p.rect_stroke(b.expand(3.), theme::RADIUS + 3, Stroke::new(2., ink(ACCENT)), StrokeKind::Outside);
+    }
+    opens(res, actions);
+}
+
+/// `res` is the button that opens the file dialog.
+fn opens(res: egui::Response, actions: &mut Vec<UiAction>) {
+    res.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, T::TipOpen.get()));
+    if res.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+        actions.push(UiAction::OpenDialog);
+    }
+}
+
+fn open_button(ui: &mut Ui, actions: &mut Vec<UiAction>) {
+    let label = ui.painter().layout_no_wrap(T::WelcomeOpen.get().into(), semibold(theme::BODY), *ON_ACCENT_FILL);
+    let (r, res) = ui.allocate_exact_size(vec2(label.size().x + 32., 36.), Sense::click());
+    let hover = motion::hover_t(ui, res.id, res.hovered() || res.has_focus());
+    let r = r.shrink(motion::press(ui, &res));
+    ui.painter().rect_filled(r, theme::RADIUS, motion::mix(ACCENT_FILL, Color32::BLACK, 0.14 * hover));
+    if res.has_focus() {
+        ui.painter().rect_stroke(r.expand(2.), theme::RADIUS + 2, Stroke::new(1.5, *ACCENT), StrokeKind::Outside);
+    }
+    ui.painter().galley(r.center() - label.size() * 0.5, label, *ON_ACCENT_FILL);
+    opens(res, actions);
+}
+
+/// The recent documents by their first page.
+fn shelf(ui: &mut Ui, recent: &[Entry], actions: &mut Vec<UiAction>) {
     let id = Id::unique("library-filter");
     let mut query = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_default();
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new(T::Recent.get()).font(semibold(19.)).color(TEXT_STRONG));
+        ui.add(egui::Label::new(egui::RichText::new(T::Recent.get()).font(semibold(theme::DISPLAY)).color(TEXT_STRONG)).selectable(false));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| open_button(ui, actions));
+    });
+    ui.add_space(12.);
+    ui.horizontal(|ui| {
+        let r = ui.add(
+            egui::TextEdit::singleline(&mut query)
+                .hint_text(T::LibrarySearch.get())
+                .desired_width((ui.available_width() - 130.).clamp(90., 260.))
+                .margin(egui::Margin::symmetric(10, 7)),
+        );
+        crate::a11y::label(&r, egui::accesskit::Role::SearchInput, T::LibrarySearch.get());
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.button(T::Clear.get()).clicked() {
+            if motion::ribbon_btn(ui, Icon::Close, T::Clear.get(), false, false, "").clicked() {
                 actions.push(UiAction::ClearRecent);
-                query.clear();
-            }
-            if ui.available_width() > 215. {
-                let r = ui.add(
-                    egui::TextEdit::singleline(&mut query)
-                        .hint_text(T::LibrarySearch.get())
-                        .desired_width(186.)
-                        .margin(egui::Margin::symmetric(10, 6)),
-                );
-                crate::a11y::label(&r, egui::accesskit::Role::SearchInput, T::LibrarySearch.get());
-            } else {
+                super::covers::release(ui.ctx());
                 query.clear();
             }
         });
     });
     let needle = query.to_lowercase();
     ui.data_mut(|d| d.insert_temp(id, query));
-    ui.add_space(8.);
-    let mut any = false;
-    for entry in recent {
-        let path = entry.path.display().to_string();
-        if !needle.is_empty() && !path.to_lowercase().contains(&needle) {
-            continue;
+    ui.add_space(10.);
+    let shown: Vec<&Entry> =
+        recent.iter().filter(|e| needle.is_empty() || e.path.display().to_string().to_lowercase().contains(&needle)).collect();
+    if shown.is_empty() {
+        ui.label(egui::RichText::new(T::LibraryEmpty.get()).color(TEXT_DIM));
+        return;
+    }
+    const GAP: f32 = 22.;
+    let w = ui.available_width() - 6.;
+    let columns = ((w + GAP) / (138. + GAP)).floor().max(1.);
+    let cell = vec2(((w - GAP * (columns - 1.)) / columns).min(212.), 0.);
+    let paper = vec2(cell.x, (cell.x * 1.3).min(ui.available_height().max(150.) - 60.));
+    egui::ScrollArea::vertical().id_salt("library").auto_shrink(false).show(ui, |ui| {
+        ui.add_space(6.);
+        ui.spacing_mut().item_spacing = vec2(GAP, 18.);
+        let columns = columns as usize;
+        for (row, entries) in shown.chunks(columns).enumerate() {
+            ui.horizontal(|ui| {
+                for (column, entry) in entries.iter().enumerate() {
+                    book(ui, entry, paper, row * columns + column, actions);
+                }
+            });
         }
-        any = true;
-        let (r, res) = ui.allocate_exact_size(vec2(ui.available_width(), 61.), Sense::click());
-        let name = display_name(&entry.path);
-        let page = T::RecentPage.fill(&[&entry.page.saturating_add(1)]);
-        res.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{name}, {page}")));
-        if ui.is_rect_visible(r) {
-            let h = motion::hover_t(ui, res.id, res.hovered() || res.has_focus());
-            let p = ui.painter_at(r);
-            p.hline(r.x_range(), r.top(), Stroke::new(1., *CHROME_EDGE));
-            p.rect_filled(r.shrink(1.), 9, HOVER.gamma_multiply(h));
-            if res.has_focus() {
-                p.rect_stroke(r.shrink(1.), 9, Stroke::new(1., *ACCENT), StrokeKind::Inside);
-            }
-            icons::paint(&p, Rect::from_center_size(r.left_center() + vec2(24., 0.), Vec2::splat(25. + 2. * h)), Icon::FileDoc, *ACCENT);
-            let edge = p.text(r.right_center() - vec2(12., 0.), Align2::RIGHT_CENTER, page, FontId::proportional(13.), *TEXT_DIM);
-            let dir = entry.path.parent().map(|d| d.display().to_string()).unwrap_or_default();
-            for (s, y, font, col) in [(name, -10., semibold(14.5), *TEXT_STRONG), (dir, 11., FontId::proportional(12.5), *TEXT_DIM)] {
-                let mut job = egui::text::LayoutJob::simple_singleline(s, font, col);
-                job.wrap = egui::text::TextWrapping::truncate_at_width((edge.left() - r.left() - 66.).max(1.));
-                let g = p.layout_job(job);
-                p.galley(r.left_center() + vec2(48. + 2. * h, y - g.size().y / 2.), g, col);
-            }
+        ui.add_space(24.);
+    });
+}
+
+fn book(ui: &mut Ui, entry: &Entry, paper: Vec2, nth: usize, actions: &mut Vec<UiAction>) {
+    let (r, res) = ui.allocate_exact_size(paper + vec2(0., 54.), Sense::click());
+    let name = display_name(&entry.path);
+    let page = T::RecentPage.fill(&[&entry.page.saturating_add(1)]);
+    res.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{name}, {page}")));
+    let cover = super::covers::get(ui.ctx(), &entry.path, entry.page);
+    let enter = motion::entrance_nth(ui, Id::unique(("book", &entry.path)), nth);
+    let hover = motion::hover_t(ui, res.id, res.hovered() || res.has_focus());
+    let lift = 5. * hover * (1. - motion::press(ui, &res));
+    if ui.is_rect_visible(r) {
+        let mut p = ui.painter().clone();
+        p.multiply_opacity(enter);
+        // Sheets of any shape stand on one line, like books on a shelf.
+        let size = cover.as_ref().map_or(vec2(paper.y / std::f32::consts::SQRT_2, paper.y), |t| t.size_vec2());
+        let size = size * (paper.x / size.x).min(paper.y / size.y);
+        let foot = pos2(r.left() + size.x * 0.5, r.top() + paper.y + 14. * (1. - enter) - lift);
+        let page_r = Rect::from_min_max(foot - vec2(size.x * 0.5, size.y), foot + vec2(size.x * 0.5, 0.));
+        sheet(&p, page_r, lift);
+        let seen = motion::toggle_t(ui, res.id.with("cover"), cover.is_some());
+        if let Some(t) = &cover {
+            let uv = Rect::from_min_max(pos2(0., 0.), pos2(1., 1.));
+            p.image(t.id(), page_r, uv, Color32::WHITE.gamma_multiply(seen));
+        } else {
+            icons::paint(&p, Rect::from_center_size(page_r.center(), Vec2::splat(30.)), Icon::FileDoc, ink(theme::TEXT_DISABLED));
         }
-        if res.on_hover_text(path).on_hover_cursor(CursorIcon::PointingHand).clicked() {
-            actions.push(UiAction::OpenPath(entry.path.clone()));
+        if res.has_focus() {
+            p.rect_stroke(page_r.expand(3.), 4, Stroke::new(2., *ACCENT), StrokeKind::Outside);
+        }
+        let dir = entry.path.parent().and_then(|d| d.file_name()).map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+        let place = if dir.is_empty() { page } else { format!("{page} · {dir}") };
+        let title = motion::mix(TEXT, TEXT_STRONG, hover);
+        for (text, y, font, color) in
+            [(name, 11., semibold(theme::BODY), title), (place, 30., FontId::proportional(theme::LABEL), *TEXT_DIM)]
+        {
+            let mut job = egui::text::LayoutJob::simple_singleline(text, font, color);
+            job.wrap = egui::text::TextWrapping::truncate_at_width(paper.x);
+            p.galley(pos2(r.left(), r.top() + paper.y + y), p.layout_job(job), color);
         }
     }
-    if !any {
-        ui.label(T::LibraryEmpty.get());
+    let path = entry.path.display().to_string();
+    if res.on_hover_text(path).on_hover_cursor(CursorIcon::PointingHand).clicked() {
+        actions.push(UiAction::OpenPath(entry.path.clone()));
     }
-    ui.add_space(20.);
 }

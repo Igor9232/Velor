@@ -229,6 +229,7 @@ pub fn init(interactive: bool) {
     let file = log_path().and_then(|p| std::fs::File::create(p).ok());
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,pdfrust=info,pdfrust_app=info,pdfrust_render=info"))
         .target(env_logger::Target::Pipe(Box::new(Tee(file))))
+        .format_timestamp_millis()
         .init();
     log::info!("Velor {} on {}", env!("CARGO_PKG_VERSION"), std::env::consts::OS);
 
@@ -322,6 +323,22 @@ pub fn starting(api: Option<Backends>) {
     if let Some(d) = dir() {
         let _ = std::fs::write(d.join("starting.txt"), api.map_or("default", api_name));
     }
+}
+
+/// The API chosen for this start and the device being created with it.
+pub type EarlyStart = (Option<Backends>, Option<pdfrust_render::EarlyGpu>);
+
+/// Choose the graphics API and begin creating the device in the background
+/// (`explicit`: `--backend`).
+pub fn begin_gpu(explicit: Option<Backends>) -> EarlyStart {
+    let api = choose_api(explicit);
+    starting(api);
+    // (Automated runs leave nothing in the data folder.)
+    let shaders = std::env::var_os("PDFRUST_PIPELINE_CACHE_DIR").filter(|d| !d.is_empty()).map(PathBuf::from).or_else(dir);
+    if let Some(d) = shaders {
+        pdfrust_render::set_shader_cache_dir(d.join("shaders"));
+    }
+    (api, pdfrust_render::Gpu::prestart(api))
 }
 
 /// The GPU works with `api` (the adapter's backend).

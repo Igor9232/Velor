@@ -38,6 +38,9 @@ pub struct RegionCost {
     pub blend_spill_tiles: u64,
     /// Pixels of images (and CPU-sampled textures) the image atlas must hold.
     pub atlas_pixels: u64,
+    /// Line × tile incidences (Vello's `seg_counts` and `segments` buffers):
+    /// one per line, plus the tile borders the path's segments can cross.
+    pub crossings: u64,
 }
 
 /// Vello's in-register blend stack depth (`BLEND_STACK_SPLIT`).
@@ -64,6 +67,17 @@ impl RegionCost {
             && self.draws <= 8 << 20
     }
 
+    /// Whether a quarter of Vello's fixed line, tile, segment and PTCL
+    /// buffers is plenty as well (with the same margin as
+    /// [`RegionCost::fits_vello`]): most pages, at 120 MB less GPU memory.
+    pub fn fits_small(&self) -> bool {
+        self.fits_vello()
+            && self.lines <= 1 << 18
+            && self.tiles <= 1 << 18
+            && self.ptcl <= 3 << 19
+            && self.crossings <= 3 << 17
+    }
+
     fn add(&mut self, o: &RegionCost) {
         self.draws += o.draws;
         self.lines += o.lines;
@@ -73,6 +87,7 @@ impl RegionCost {
         self.ptcl += o.ptcl;
         self.blend_spill_tiles += o.blend_spill_tiles;
         self.atlas_pixels += o.atlas_pixels;
+        self.crossings += o.crossings;
     }
 }
 
@@ -187,6 +202,17 @@ impl CostWalker<'_> {
         let (tw, th) = ((d.width() / 16.0).ceil() + 1.0, (d.height() / 16.0).ceil() + 1.0);
         let area = (tw * th) as u64;
         (area, area.min((2.0 * (tw + th)) as u64))
+    }
+
+    /// Count the line × tile incidences of a path of `lines` flattened
+    /// lines and `segments` segments inside `local_bbox`: a segment crosses
+    /// at most the tile borders its path's box spans.
+    fn cross(&mut self, lines: u64, segments: u64, local_bbox: Rect, t: &Affine) {
+        let d = intersect(bbox_of(t, local_bbox), self.device);
+        if !is_empty(&d) {
+            let borders = (d.width() + d.height()) / 16.0;
+            self.cost.crossings += lines + (segments as f64 * borders).ceil() as u64;
+        }
     }
 
     /// Blend-stack spill of a layer over `local_bbox` opened at the current
@@ -348,6 +374,7 @@ impl CostWalker<'_> {
                 let (lines, segments) = path_lines(shape, size);
                 self.cost.lines += lines;
                 self.cost.segments += segments;
+                self.cross(lines, segments, en.bbox, &t);
                 self.cost.draws += 1;
                 self.clips += 1;
                 self.open.push(true);
@@ -357,6 +384,7 @@ impl CostWalker<'_> {
                 self.area(en.bbox, &t);
                 self.cost.lines += 4;
                 self.cost.segments += 4;
+                self.cross(4, 4, en.bbox, &t);
                 self.cost.draws += 1;
                 self.groups += 1;
                 self.open.push(false);
@@ -391,6 +419,7 @@ impl CostWalker<'_> {
                 if fill && solid && self.lod && crate::lod::extent(&t, &en.bbox) < crate::lod::SHAPE_PX {
                     self.cost.lines += 4;
                     self.cost.segments += 5;
+                    self.cost.crossings += 8;
                     return;
                 }
                 let (mut l, mut s) = path_lines(shape, size);
@@ -416,6 +445,9 @@ impl CostWalker<'_> {
                 }
                 self.cost.lines += l;
                 self.cost.segments += s;
+                // (Both sides of a stroke.)
+                let sides = if fill { 1 } else { 2 };
+                self.cross(l, s * sides, en.bbox, &t);
                 self.brush(brush, en.bbox, region, t);
             }
             Item::Glyphs { glyphs, brush } => {
@@ -427,12 +459,15 @@ impl CostWalker<'_> {
                         if small && crate::lod::extent(&t, &g.bbox) < crate::lod::GLYPH_PX {
                             self.cost.lines += 4;
                             self.cost.segments += 5;
+                            self.cost.crossings += 8;
                             continue;
                         }
                         let per_curve = (size.max(1.0).sqrt() * 0.75).clamp(1.0, 16.0) as u64;
                         let n = g.outline.path.elements().len() as u64;
                         self.cost.lines += n * per_curve;
                         self.cost.segments += n;
+                        // (A segment of a glyph spans half of it at most, on average.)
+                        self.cross(n * per_curve, n.div_ceil(2), g.bbox, &t);
                     }
                 }
                 self.brush(brush, en.bbox, region, t);
@@ -450,6 +485,7 @@ impl CostWalker<'_> {
         self.area(en.bbox, &t);
         self.cost.lines += 4;
         self.cost.segments += 4;
+        self.cross(4, 4, en.bbox, &t);
         let Some(image) = image else { return };
         let px = image.width as u64 * image.height as u64;
         if image.is_small() {
@@ -493,6 +529,7 @@ impl CostWalker<'_> {
                 self.area(area, &t);
                 self.cost.lines += 4;
                 self.cost.segments += 4;
+                self.cross(4, 4, area, &t);
                 let m = (t * cell.matrix).as_coeffs();
                 let period = (xs * m[0].hypot(m[1])).min(2048.0) * (ys * m[2].hypot(m[3])).min(2048.0);
                 self.cost.atlas_pixels += period.max(1.0) as u64;
@@ -512,7 +549,31 @@ impl CostWalker<'_> {
                 blend_spill_tiles: 0,
                 // The same images in every copy.
                 atlas_pixels: c.atlas_pixels,
+                crossings: c.crossings * n,
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The small buffers are a quarter of the full ones: any one estimate
+    /// past its share, or a region too large for Vello at all, needs the
+    /// full ones.
+    #[test]
+    fn small_buffers_only_for_light_regions() {
+        let light = RegionCost { lines: 1 << 18, tiles: 1 << 18, ptcl: 3 << 19, crossings: 3 << 17, ..Default::default() };
+        assert!(light.fits_small() && light.fits_vello());
+        for dense in [
+            RegionCost { lines: light.lines + 1, ..light },
+            RegionCost { tiles: light.tiles + 1, ..light },
+            RegionCost { ptcl: light.ptcl + 1, ..light },
+            RegionCost { crossings: light.crossings + 1, ..light },
+        ] {
+            assert!(!dense.fits_small() && dense.fits_vello(), "{dense:?}");
+        }
+        assert!(!RegionCost { atlas_pixels: 41 << 20, ..Default::default() }.fits_small());
     }
 }

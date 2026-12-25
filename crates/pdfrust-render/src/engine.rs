@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use crossbeam_channel::Receiver;
 use parking_lot::{Condvar, Mutex};
-use pdfrust_core::kurbo::{Point, Rect};
+use pdfrust_core::kurbo::{Point, Rect, Vec2};
 use pdfrust_core::{wgpu, DocLayout, EngineConfig, PageSource, ViewState};
 
 use crate::compositor::{Compositor, Instance};
@@ -28,6 +28,15 @@ const MAX_FALLBACK_TILES: usize = 256;
 /// Other-scale tiles more than this many times finer than the current scale
 /// are not used as a fallback (too many quads, heavy aliasing).
 const MAX_FALLBACK_RATIO: f64 = 4.0;
+/// Decoded pages kept by an idle trim: at most this much, and always those
+/// this near to the view (reading on needs them next).
+const IDLE_PAGE_BYTES: u64 = 64 << 20;
+const IDLE_PAGES_NEAR: f64 = 2.0;
+
+/// Coarser layers rendered ahead of a zoom out, each half the scale of the
+/// one before, and the most pages each covers.
+const ZOOM_OUT_LAYERS: i32 = 2;
+const ZOOM_OUT_PAGES: usize = 4;
 /// While zooming without a known end (a pinch), the scale sharp tiles are
 /// rendered at is kept until its tiles are all there or the zoom has moved
 /// this far from it (in `SCALE_STEPS` units; 1.25x), so a continuous
@@ -69,7 +78,7 @@ pub struct FrameStats {
     /// While zooming: how far the sharpest layer drawn is from the current
     /// zoom, as a ratio >= 1 (1 = drawn at its own scale), the worst of the
     /// visible pages. 0 when not zooming. A page with nothing but its
-    /// preview counts as 8.
+    /// preview counts with that; one without anything as 8.
     pub zoom_stretch: f32,
     /// Textured quads and draw calls recorded for this frame.
     pub quads: u32,
@@ -192,6 +201,8 @@ pub struct Engine {
     last_view: Option<ViewState>,
     last_activity: Instant,
     trimmed: bool,
+    /// Page at the middle of the last view.
+    last_center: f64,
 }
 
 /// The scale (pixels per point) exact-scale tiles are rendered at for `zoom`.
@@ -415,6 +426,7 @@ impl Engine {
             last_view: None,
             last_activity: Instant::now(),
             trimmed: false,
+            last_center: 0.0,
         }
     }
 
@@ -824,6 +836,7 @@ impl Engine {
         }
         self.profile.publish_us = lap(&mut t);
 
+        self.last_center = center_page;
         self.evict(center_page, q);
         self.profile.evict_us = lap(&mut t);
         self.comp.upload(&self.gpu.device, &self.gpu.queue);
@@ -901,11 +914,13 @@ impl Engine {
         }
         let freed: u64 = dropped.iter().map(Tex::bytes).sum();
         drop(dropped);
+        let pages = self.shared.trim_pages(IDLE_PAGE_BYTES, self.last_center, IDLE_PAGES_NEAR);
         self.shared.sched.lock().renderer = RendererWish::Release;
         self.shared.raster_cv.notify_all();
         log::info!(
-            "memory trim: {evicted} cached textures unused by the view dropped, {:.1} MB of textures freed",
-            freed as f64 / 1048576.0
+            "memory trim: {evicted} cached textures unused by the view dropped, {:.1} MB of textures and {:.1} MB of decoded pages freed",
+            freed as f64 / 1048576.0,
+            pages as f64 / 1048576.0
         );
     }
 
@@ -1321,6 +1336,8 @@ impl Engine {
                 if zooming {
                     let stretch = match sharpest {
                         Some(qs) => ((qs - quantize(z)).abs() as f64 / SCALE_STEPS).exp2() as f32,
+                        // Only the page preview is there.
+                        None if self.cache.contains_key(&pkey) => (z / preview_wish(page).spec.scale).max(1.0) as f32,
                         None => 8.0,
                     };
                     stats.zoom_stretch = stats.zoom_stretch.max(stretch);
@@ -1468,6 +1485,50 @@ impl Engine {
             }
             keep_bytes += b;
             wishes.push(w);
+        }
+
+        // At rest, last of all: what a zoom out will uncover, at a half and a
+        // quarter of the scale (each about one screen of pixels), so that a
+        // fast one has more to show there than the small page previews.
+        if !zooming && view.velocity.hypot() < 1.0 {
+            for octave in 1..=ZOOM_OUT_LAYERS {
+                let ql = q - octave * SCALE_STEPS as i32;
+                let sl = scale_of(ql);
+                let half = Vec2::new(vis.width(), vis.height()) * 0.5 * (octave as f64).exp2();
+                let area = Rect::from_center_size(vis.center(), (half * 2.0).to_size());
+                for page in layout.pages_in(area).take(ZOOM_OUT_PAGES) {
+                    let pr = layout.page_rect(page);
+                    let part = area.intersect(pr);
+                    let gl = grid(page, ql);
+                    // (The preview is as good.)
+                    let small = gl.pw_px.max(gl.ph_px) as f64 <= cfg.preview_size as f64 * 1.25;
+                    if small || part.width() <= 0.0 || part.height() <= 0.0 || self.failed.contains(&(page as u32)) {
+                        continue;
+                    }
+                    let k = sl / tf;
+                    let a0 = ((part.x0 - pr.x0) * k).floor().max(0.0) as u32;
+                    let b0 = ((part.y0 - pr.y0) * k).floor().max(0.0) as u32;
+                    let a1 = (((part.x1 - pr.x0) * k).ceil().max(0.0) as u32).min(gl.nx);
+                    let b1 = (((part.y1 - pr.y0) * k).ceil().max(0.0) as u32).min(gl.ny);
+                    for ty in b0..b1 {
+                        for tx in a0..a1 {
+                            let w = tile_wish(page, ql, &gl, tx, ty);
+                            let bytes = (w.spec.width * w.spec.height * 4) as f64;
+                            if let Some(c) = self.cache.get_mut(&w.key) {
+                                c.last_used = frame;
+                                keep_bytes += tex_bytes(&c.tex) as f64;
+                                if c.rev >= rev_of(page) {
+                                    continue;
+                                }
+                            }
+                            if keep_bytes + bytes <= limit {
+                                keep_bytes += bytes;
+                                wishes.push(w);
+                            }
+                        }
+                    }
+                }
+            }
         }
         center_page
     }

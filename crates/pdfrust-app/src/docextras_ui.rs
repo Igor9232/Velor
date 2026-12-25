@@ -30,7 +30,7 @@ fn modal_frame(ctx: &egui::Context) -> Frame {
 }
 
 fn title(ui: &mut egui::Ui, text: &str) {
-    ui.add(egui::Label::new(RichText::new(text).size(16.0).color(TEXT)).selectable(false));
+    ui.add(egui::Label::new(RichText::new(text).size(crate::theme::SUBTITLE).color(TEXT)).selectable(false));
     ui.add_space(8.0);
 }
 
@@ -53,7 +53,7 @@ pub fn show(ctx: &egui::Context, inp: &UiInput, out: &mut Vec<UiAction>) {
                     ui.set_width(620.0);
                     title(ui, t);
                     if let Some(n) = note {
-                        ui.add(egui::Label::new(RichText::new(n).size(11.5).color(TEXT_DIM)).wrap());
+                        ui.add(egui::Label::new(RichText::new(n).size(crate::theme::CAPTION).color(TEXT_DIM)).wrap());
                     }
                     let max_h = (ui.ctx().content_rect().height() - 220.0).clamp(160.0, 560.0);
                     egui::ScrollArea::both().max_height(max_h).min_scrolled_height(max_h).auto_shrink([false, true]).show(ui, |ui| {
@@ -91,7 +91,7 @@ fn prompt(ctx: &egui::Context, p: &Prompt, actions: &mut Vec<Action>) {
                 if let Some(d) = detail {
                     let shown: String = if d.chars().count() > 600 { d.chars().take(600).chain("…".chars()).collect() } else { d.clone() };
                     Frame::new().fill(ui.visuals().extreme_bg_color).corner_radius(CornerRadius::same(RADIUS)).inner_margin(Margin::same(8)).show(ui, |ui| {
-                        ui.add(egui::Label::new(RichText::new(shown).monospace().size(11.5).color(TEXT)).wrap());
+                        ui.add(egui::Label::new(RichText::new(shown).monospace().size(crate::theme::CAPTION).color(TEXT)).wrap());
                     });
                 }
                 ui.add_space(12.0);
@@ -162,7 +162,7 @@ pub fn link_tooltip(ctx: &egui::Context, inp: &UiInput) {
                 .show(ui, |ui| {
                     ui.set_max_width(420.0);
                     let short: String = if text.chars().count() > 300 { text.chars().take(300).chain("…".chars()).collect() } else { text.clone() };
-                    ui.add(egui::Label::new(RichText::new(short).size(12.0).color(TEXT)).selectable(false).wrap());
+                    ui.add(egui::Label::new(RichText::new(short).size(crate::theme::LABEL).color(TEXT)).selectable(false).wrap());
                 });
         });
 }

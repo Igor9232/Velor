@@ -649,7 +649,7 @@ impl CompareUi {
             if s.revisions.is_some() {
                 ui.horizontal(|ui| {
                     ui.add(egui::Spinner::new().size(12.0));
-                    ui.label(RichText::new(T::Opening.get()).size(12.0).color(*TEXT_DIM));
+                    ui.label(RichText::new(T::Opening.get()).size(crate::theme::LABEL).color(*TEXT_DIM));
                 });
             }
             ui.add_space(4.0);
@@ -810,7 +810,7 @@ impl View {
                         }
                     });
                     if !can_export {
-                        ui.add(egui::Label::new(RichText::new(T::ExportNeedsFile.get()).size(11.0).color(*TEXT_DIM)).wrap());
+                        ui.add(egui::Label::new(RichText::new(T::ExportNeedsFile.get()).size(crate::theme::CAPTION).color(*TEXT_DIM)).wrap());
                     }
                 });
             } else {
@@ -855,7 +855,7 @@ impl View {
                 let title_w = if self.message.is_some() { room * 0.6 } else { room };
                 ui.allocate_ui_with_layout(Vec2::new(title_w, 24.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     ui.set_max_width(title_w);
-                    ui.add(egui::Label::new(RichText::new(title).color(*TEXT).size(14.0)).truncate().selectable(false));
+                    ui.add(egui::Label::new(RichText::new(title).color(*TEXT).size(crate::theme::BODY)).truncate().selectable(false));
                 });
                 if let Some(m) = &self.message {
                     ui.add(egui::Label::new(RichText::new(m).color(*TEXT_DIM)).truncate());
@@ -885,7 +885,7 @@ impl View {
 
     fn list_ui(&mut self, ui: &mut egui::Ui) {
         let r = &self.out.result;
-        ui.label(RichText::new(T::Changes.get()).color(*TEXT).size(15.0));
+        ui.label(RichText::new(T::Changes.get()).color(*TEXT).size(crate::theme::SUBTITLE));
         // The filters: one chip per kind that occurs.
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
@@ -895,14 +895,14 @@ impl View {
                     continue;
                 }
                 let on = &mut self.filter[k.index()];
-                let label = RichText::new(format!("{} {n}", kind_name(k))).size(11.5).color(if *on { *TEXT } else { *TEXT_DIM });
+                let label = RichText::new(format!("{} {n}", kind_name(k))).size(crate::theme::CAPTION).color(if *on { *TEXT } else { *TEXT_DIM });
                 let b = egui::Button::new(label).fill(if *on { tint(k, 60) } else { Color32::TRANSPARENT }).stroke(Stroke::new(1.0, tint(k, 160)));
                 if ui.add(b).on_hover_text(T::Show.get()).clicked() {
                     *on = !*on;
                 }
             }
             if !r.doc_changes.is_empty() {
-                let label = RichText::new(format!("{} {}", T::Document.get(), r.doc_changes.len())).size(11.5);
+                let label = RichText::new(format!("{} {}", T::Document.get(), r.doc_changes.len())).size(crate::theme::CAPTION);
                 if ui.add(egui::Button::new(label).selected(self.show_doc)).clicked() {
                     self.show_doc = !self.show_doc;
                 }
@@ -943,8 +943,8 @@ impl View {
                         (Some(o), None) => T::PageN.fill(&[&(o + 1)]),
                         _ => String::new(),
                     };
-                    p.text(Pos2::new(rect.left() + 20.0, rect.top() + 5.0), Align2::LEFT_TOP, kind_name(c.kind), FontId::proportional(12.5), *TEXT);
-                    p.text(Pos2::new(rect.right() - 6.0, rect.top() + 5.0), Align2::RIGHT_TOP, page, FontId::proportional(11.5), *TEXT_DIM);
+                    p.text(Pos2::new(rect.left() + 20.0, rect.top() + 5.0), Align2::LEFT_TOP, kind_name(c.kind), FontId::proportional(crate::theme::LABEL), *TEXT);
+                    p.text(Pos2::new(rect.right() - 6.0, rect.top() + 5.0), Align2::RIGHT_TOP, page, FontId::proportional(crate::theme::CAPTION), *TEXT_DIM);
                     let snippet = match c.kind {
                         ChangeKind::Replaced => format!("{} \u{2192} {}", c.old_text, c.new_text),
                         ChangeKind::Deleted | ChangeKind::PageDeleted => c.old_text.clone(),
@@ -953,7 +953,7 @@ impl View {
                         _ => c.new_text.clone(),
                     };
                     let snippet: String = snippet.chars().take(90).collect::<String>().replace('\n', " ");
-                    let galley = ui.painter().layout_no_wrap(snippet, FontId::proportional(11.5), *TEXT_DIM);
+                    let galley = ui.painter().layout_no_wrap(snippet, FontId::proportional(crate::theme::CAPTION), *TEXT_DIM);
                     let clip = Rect::from_min_max(Pos2::new(rect.left() + 20.0, rect.top() + 22.0), Pos2::new(rect.right() - 4.0, rect.bottom()));
                     ui.painter().with_clip_rect(clip).galley(clip.min, galley, *TEXT_DIM);
                     if resp.clicked() {
@@ -962,7 +962,7 @@ impl View {
                     crate::a11y::row(&resp, &describe(c), Some(i) == self.selected);
                 } else if let Some(d) = r.doc_changes.get(k - rows.len()) {
                     p.circle_stroke(Pos2::new(rect.left() + 9.0, rect.top() + 13.0), 4.0, Stroke::new(1.5, *TEXT_DIM));
-                    p.text(Pos2::new(rect.left() + 20.0, rect.top() + 5.0), Align2::LEFT_TOP, format!("{}: {}", doc_kind_name(d.kind), d.name), FontId::proportional(12.5), *TEXT);
+                    p.text(Pos2::new(rect.left() + 20.0, rect.top() + 5.0), Align2::LEFT_TOP, format!("{}: {}", doc_kind_name(d.kind), d.name), FontId::proportional(crate::theme::LABEL), *TEXT);
                     let line = match (&d.old, &d.new) {
                         (Some(a), Some(b)) => format!("{a} \u{2192} {b}"),
                         (Some(a), None) => format!("{}: {a}", T::OnlyOld.get()),
@@ -970,7 +970,7 @@ impl View {
                         (None, None) => String::new(),
                     };
                     let line: String = line.chars().take(90).collect();
-                    let galley = ui.painter().layout_no_wrap(line, FontId::proportional(11.5), *TEXT_DIM);
+                    let galley = ui.painter().layout_no_wrap(line, FontId::proportional(crate::theme::CAPTION), *TEXT_DIM);
                     let clip = Rect::from_min_max(Pos2::new(rect.left() + 20.0, rect.top() + 22.0), Pos2::new(rect.right() - 4.0, rect.bottom()));
                     ui.painter().with_clip_rect(clip).galley(clip.min, galley, *TEXT_DIM);
                 }
@@ -1098,7 +1098,7 @@ impl View {
                             let r = Rect::from_min_size(Pos2::new(left + (col_w - other.x) / 2.0, origin.y + top), other);
                             ui.painter().rect_stroke(r, CornerRadius::same(2), Stroke::new(1.0, *PAGE_EDGE), StrokeKind::Inside);
                             let t = if side == 0 { T::OnlyNew.get() } else { T::OnlyOld.get() };
-                            ui.painter().text(r.center(), Align2::CENTER_CENTER, t, FontId::proportional(13.0), *TEXT_DIM);
+                            ui.painter().text(r.center(), Align2::CENTER_CENTER, t, FontId::proportional(crate::theme::BODY), *TEXT_DIM);
                         }
                     }
                 }

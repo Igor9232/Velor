@@ -166,16 +166,49 @@ impl Gpu {
     /// default). The surface is returned unconfigured; use
     /// [`Gpu::surface_config`].
     pub fn with_surface(
-        target: impl Into<wgpu::SurfaceTarget<'static>>,
+        target: impl Into<wgpu::SurfaceTarget<'static>> + Clone,
+        backends: Option<wgpu::Backends>,
+    ) -> Result<(Self, wgpu::Surface<'static>), GpuError> {
+        Self::with_surface_from(None, target, backends)
+    }
+
+    /// [`Gpu::with_surface`] with a device begun earlier ([`Gpu::prestart`]),
+    /// which is used if it can show the window.
+    pub fn with_surface_from(
+        early: Option<EarlyGpu>,
+        target: impl Into<wgpu::SurfaceTarget<'static>> + Clone,
         backends: Option<wgpu::Backends>,
     ) -> Result<(Self, wgpu::Surface<'static>), GpuError> {
         crate::memlog::mark("before the GPU instance", None);
+        let early = match early {
+            Some(e) => e.wait(),
+            None => first_choice(backends).and_then(early_device),
+        };
+        if let Some(gpu) = early {
+            match gpu.instance.create_surface(target.clone()) {
+                Ok(surface) if gpu.adapter.is_surface_supported(&surface) => {
+                    crate::memlog::mark("GPU device", Some(&gpu.device));
+                    return Ok((gpu, surface));
+                }
+                Ok(_) => log::warn!("the first GPU cannot show the window; trying every graphics API"),
+                Err(e) => log::warn!("no surface on the first GPU ({e}); trying every graphics API"),
+            }
+        }
         let instance = new_instance(backends);
         let surface = instance.create_surface(target)?;
         crate::memlog::mark("GPU instance and surface", None);
         let gpu = pollster::block_on(Self::create(instance, Some(&surface)))?;
         crate::memlog::mark("GPU device", Some(&gpu.device));
         Ok((gpu, surface))
+    }
+
+    /// Begin creating the device on a thread of its own, before there is a
+    /// window (it takes most of a program start). `backends` as for
+    /// [`Gpu::with_surface`].
+    pub fn prestart(backends: Option<wgpu::Backends>) -> Option<EarlyGpu> {
+        let choice = first_choice(backends)?;
+        let thread = std::thread::Builder::new().name("pdfrust-gpu-start".into()).spawn(move || early_device(choice)).ok()?;
+        Some(EarlyGpu { thread })
     }
 
     /// Create a device without any surface (tests, CLI, benchmarks).
@@ -427,17 +460,16 @@ pub(crate) fn fit_budgets(mut config: EngineConfig, ram: Option<u64>, vram: Opti
 /// as the process's private bytes: an idle reader with no document held
 /// 192 MB of blocks for 0.5 MB of allocations (+250 MB private).
 ///
-/// Here device blocks start at 32 MB and double up to wgpu's 256 MB (host
-/// blocks, wgpu's half: 16 to 128 MB), so the device starts with 48 MB.
-/// Small blocks throughout cost smoothness: with 4-16 MB (or wgpu's
-/// `MemoryUsage`, 8-64 MB) the `--bench-zoom` run on the print file (CMYK
-/// images, the VRAM budget filled) had 25-50 frames over twice the refresh
-/// interval instead of 0-2 (probably block allocations and frees, and
-/// staging buffers too large for a host block, some of them on the UI
-/// thread). 16-256 MB measured 0-3, 32-256 MB 0-2, `Performance` 1-2. Not
-/// solved: after an idle trim the blocks stay as large as they grew, held
-/// by the few allocations that remain (with a document: 190-450 MB of
-/// blocks for 9-12 MB of allocations).
+/// Here device blocks start at 32 MB and double up to 256 MB (host blocks,
+/// wgpu's half: 16 to 128 MB); a larger allocation gets a block of its own.
+///
+/// Smaller blocks reserve less but cost smoothness: frames over twice the
+/// refresh interval in a `--bench-zoom` run on the print file (CMYK images,
+/// the VRAM budget filled), GPU otherwise idle: 25-50 with 4-16 MB or
+/// wgpu's `MemoryUsage` (8-64 MB), 4 on average with 16-64 MB (up to 74 ms
+/// long), 3 with 16-128 MB, 1 with these (probably block allocations and
+/// frees, some of them on the UI thread). Compare on a quiet GPU only: with
+/// another program keeping it busy they all look the same.
 ///
 /// Measurement override: `PDFRUST_MEMORY_HINTS=performance|memory|<min>-<max>`
 /// (device block sizes in MB).
@@ -452,6 +484,69 @@ pub fn memory_hints() -> wgpu::MemoryHints {
             wgpu::MemoryHints::Manual { suballocated_device_memory_block_size: a * MB..b.max(a) * MB }
         }
         _ => wgpu::MemoryHints::Manual { suballocated_device_memory_block_size: 32 * MB..256 * MB },
+    }
+}
+
+/// A device being created before there is a window ([`Gpu::prestart`]).
+pub struct EarlyGpu {
+    thread: std::thread::JoinHandle<Option<Gpu>>,
+}
+
+impl EarlyGpu {
+    fn wait(self) -> Option<Gpu> {
+        self.thread.join().unwrap_or_else(|_| {
+            log::warn!("the early GPU setup panicked");
+            None
+        })
+    }
+}
+
+/// Keep the shaders compiled for DirectX 12 in `dir` between starts (the
+/// other APIs' drivers have caches of their own). Call before a [`Gpu`] is
+/// made; only the first call counts.
+pub fn set_shader_cache_dir(dir: std::path::PathBuf) {
+    #[cfg(windows)]
+    wgpu::hal::dx12::set_shader_cache_dir(dir);
+    #[cfg(not(windows))]
+    drop(dir);
+}
+
+/// The one graphics API worth trying before all others. Loading an API
+/// costs a good part of a program start (DirectX 12 next to Vulkan took
+/// 0.5 to 3 s on the machine measured), so the others are only loaded when
+/// this one has no usable GPU. `None`: `WGPU_BACKEND` decides, or several
+/// APIs were asked for.
+fn first_choice(backends: Option<wgpu::Backends>) -> Option<wgpu::Backends> {
+    match backends {
+        Some(b) => (b.iter().count() == 1).then_some(b),
+        None if wgpu::Backends::from_env().is_some() => None,
+        // Also what wgpu picks when both work.
+        None if cfg!(target_os = "macos") => Some(wgpu::Backends::METAL),
+        None => Some(wgpu::Backends::VULKAN),
+    }
+}
+
+/// The device of the fastest hardware GPU `backend` offers; `None` when
+/// there is none or it refuses (the caller then tries every API).
+fn early_device(backend: wgpu::Backends) -> Option<Gpu> {
+    let instance = new_instance(Some(backend));
+    let options = wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, ..Default::default() };
+    let adapter = pollster::block_on(instance.request_adapter(&options)).ok()?;
+    let info = adapter.get_info();
+    if info.device_type == wgpu::DeviceType::Cpu || info.backend == wgpu::Backend::Gl {
+        return None;
+    }
+    log::info!("GPU: {} ({:?}, {:?}, driver {} {})", info.name, info.backend, info.device_type, info.driver, info.driver_info);
+    match pollster::block_on(Gpu::device(&adapter)) {
+        Ok((device, queue)) => {
+            let health = Arc::new(Health::default());
+            install_handlers(&device, &health);
+            Some(Gpu { instance, adapter, device, queue, health })
+        }
+        Err(e) => {
+            log::warn!("GPU {} ({:?}) cannot be used: {e}", info.name, info.backend);
+            None
+        }
     }
 }
 

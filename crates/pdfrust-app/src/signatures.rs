@@ -565,7 +565,7 @@ pub(crate) fn status_icon(p: &egui::Painter, rect: Rect, status: Status) {
 
 /// A flat text button as in the toolbar.
 pub(crate) fn flat_button(ui: &mut egui::Ui, label: &str, color: Color32) -> egui::Response {
-    let galley = ui.painter().layout_no_wrap(label.to_owned(), egui::FontId::proportional(12.5), color);
+    let galley = ui.painter().layout_no_wrap(label.to_owned(), egui::FontId::proportional(crate::theme::LABEL), color);
     let size = Vec2::new(galley.size().x + 18.0, 22.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     if ui.is_rect_visible(rect) {
@@ -614,7 +614,7 @@ pub fn bar(ui: &mut egui::Ui, sigs: &Signatures, st: &mut SigUi) {
                 status_icon(&p, Rect::from_center_size(Pos2::new(left + 8.0, rect.center().y), Vec2::splat(16.0)), status);
                 // One line, cut short with an ellipsis in a narrow window;
                 // the whole message as a tooltip and for screen readers.
-                let mut job = egui::text::LayoutJob::single_section(message.clone(), egui::TextFormat::simple(egui::FontId::proportional(13.0), *TEXT));
+                let mut job = egui::text::LayoutJob::single_section(message.clone(), egui::TextFormat::simple(egui::FontId::proportional(crate::theme::BODY), *TEXT));
                 job.wrap = egui::text::TextWrapping::truncate_at_width((room.right() - left - 24.0).max(1.0));
                 let galley = p.layout_job(job);
                 let cut = galley.elided;
@@ -701,7 +701,7 @@ pub fn dialog(ctx: &egui::Context, sigs: &Signatures, st: &mut SigUi) {
     let r = egui::Modal::new(Id::unique("pdfrust-signatures-dialog")).frame(crate::toolkit::dialog_frame(ctx)).show(ctx, |ui| {
         ui.set_width(width);
         ui.spacing_mut().item_spacing.y = 6.0;
-        ui.add(egui::Label::new(RichText::new(T::Title.get()).font(crate::theme::semibold(16.5)).color(*crate::theme::TEXT_STRONG)).selectable(false));
+        ui.add(egui::Label::new(RichText::new(T::Title.get()).font(crate::theme::semibold(crate::theme::TITLE)).color(*crate::theme::TEXT_STRONG)).selectable(false));
         crate::a11y::dialog_title(ui, T::Title.get());
         ui.add_space(6.0);
         match sigs.report() {
@@ -744,7 +744,7 @@ fn signature_details(ui: &mut egui::Ui, i: usize, n: usize, s: &Signature, v: Op
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(18.0), Sense::hover());
         status_icon(ui.painter(), rect, status);
         let who = s.signer_name().unwrap_or_else(|| T::UnknownSigner.get().into());
-        ui.add(egui::Label::new(RichText::new(who).size(14.5).color(TEXT).strong()).selectable(true));
+        ui.add(egui::Label::new(RichText::new(who).size(crate::theme::SUBTITLE).color(TEXT).strong()).selectable(true));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if let (Some(idx), true) = (s.signer_index, cfg!(windows)) {
                 if flat_button(ui, T::ShowCert.get(), *ACCENT).on_hover_text(T::ShowCertTip.get()).clicked() {
@@ -752,7 +752,7 @@ fn signature_details(ui: &mut egui::Ui, i: usize, n: usize, s: &Signature, v: Op
                 }
                 ui.add_space(6.0);
             }
-            ui.add(egui::Label::new(RichText::new(text::heading(i, n, s.kind)).color(TEXT_DIM).size(11.5)).selectable(false));
+            ui.add(egui::Label::new(RichText::new(text::heading(i, n, s.kind)).color(TEXT_DIM).size(crate::theme::CAPTION)).selectable(false));
         });
     });
     ui.add(egui::Label::new(RichText::new(text::status(status)).color(status_color(status))).selectable(false));

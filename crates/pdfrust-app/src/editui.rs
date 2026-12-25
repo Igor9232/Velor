@@ -82,7 +82,7 @@ fn glyph_button(ui: &mut egui::Ui, g: Glyph, size: Vec2, selected: bool, tip: &s
         Glyph::Tool(Tool::Signature | Tool::Redact | Tool::Link) => width >= 1320.0,
         _ => false,
     };
-    let label = named.then(|| ui.painter().layout_no_wrap(tip.to_owned(), FontId::proportional(13.0), Color32::PLACEHOLDER));
+    let label = named.then(|| ui.painter().layout_no_wrap(tip.to_owned(), FontId::proportional(crate::theme::BODY), Color32::PLACEHOLDER));
     let extra = label.as_ref().map_or(0.0, |g| g.size().x + 10.0);
     let (rect, resp) = ui.allocate_exact_size(size + Vec2::new(extra, 0.0), Sense::click());
     let enabled = ui.is_enabled();
@@ -544,7 +544,7 @@ pub fn show(ctx: &egui::Context, ed: &mut Editor, g: &Geometry, actions: &mut Ve
                                 Pos2::new(hr.left(), hr.center().y),
                                 Align2::LEFT_CENTER,
                                 sel.author.as_str(),
-                                crate::theme::semibold(12.5),
+                                crate::theme::semibold(crate::theme::LABEL),
                                 *TEXT_STRONG,
                             );
                             if hresp.dragged() {
@@ -638,7 +638,7 @@ pub fn show(ctx: &egui::Context, ed: &mut Editor, g: &Geometry, actions: &mut Ve
                 ui.set_min_size(size.max(Vec2::new(40.0, 16.0)));
                 let font = match t.style.family {
                     pdfrust_annot::FontFamily::Courier => FontId::monospace(g.text_font.max(6.0)),
-                    _ => FontId::proportional(g.text_font.max(6.0)),
+                    _ => crate::theme::page_font(g.text_font.max(6.0)),
                 };
                 let align = match t.style.align {
                     pdfrust_annot::Align::Center => egui::Align::Center,
@@ -726,7 +726,7 @@ pub fn show(ctx: &egui::Context, ed: &mut Editor, g: &Geometry, actions: &mut Ve
                                 ui.add_space(4.0);
                             }
                             if f.multi {
-                                ui.add(egui::Label::new(RichText::new(T::ListHint.get()).size(11.0).color(TEXT_DIM)).wrap());
+                                ui.add(egui::Label::new(RichText::new(T::ListHint.get()).size(crate::theme::CAPTION).color(TEXT_DIM)).wrap());
                                 ui.add_space(2.0);
                             }
                             egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
@@ -785,7 +785,7 @@ pub fn show(ctx: &egui::Context, ed: &mut Editor, g: &Geometry, actions: &mut Ve
                         ui.set_max_size(rect.size() - Vec2::new(4.0, 0.0));
                         // A comb field (one character per cell): characters of
                         // equal width, at most `max_len` of them.
-                        let font = if f.comb { FontId::monospace(g.field_font.max(6.0)) } else { FontId::proportional(g.field_font.max(6.0)) };
+                        let font = if f.comb { FontId::monospace(g.field_font.max(6.0)) } else { crate::theme::page_font(g.field_font.max(6.0)) };
                         let mut te = if f.multiline { TextEdit::multiline(&mut f.text) } else { TextEdit::singleline(&mut f.text) };
                         te = te
                             .id(id)

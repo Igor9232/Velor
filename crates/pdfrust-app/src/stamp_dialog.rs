@@ -790,11 +790,11 @@ impl StampDialog {
                 }
             },
             Preview::Failed(_) => {
-                p.text(rect.center(), egui::Align2::CENTER_CENTER, T::PreviewFailed.get(), egui::FontId::proportional(12.0), *TEXT_DIM);
+                p.text(rect.center(), egui::Align2::CENTER_CENTER, T::PreviewFailed.get(), egui::FontId::proportional(crate::theme::LABEL), *TEXT_DIM);
             }
             _ => {
                 p.rect_filled(rect.shrink(20.0), CornerRadius::ZERO, *PLACEHOLDER);
-                p.text(rect.center(), egui::Align2::CENTER_CENTER, T::PreviewWorking.get(), egui::FontId::proportional(12.0), *TEXT_DIM);
+                p.text(rect.center(), egui::Align2::CENTER_CENTER, T::PreviewWorking.get(), egui::FontId::proportional(crate::theme::LABEL), *TEXT_DIM);
             }
         }
     }

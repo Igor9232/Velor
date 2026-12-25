@@ -162,7 +162,7 @@ pub fn settings_section(ui: &mut egui::Ui) {
         }
         ui.end_row();
     });
-    ui.add(egui::Label::new(RichText::new(T::UiScaleHint.get()).size(11.5).color(*TEXT_DIM)).selectable(false).wrap());
+    ui.add(egui::Label::new(RichText::new(T::UiScaleHint.get()).size(crate::theme::CAPTION).color(*TEXT_DIM)).selectable(false).wrap());
     crate::motion::switch(ui, &mut p.offer_hc_pages, T::HcSetting.get());
     if p != before {
         set_prefs(p);

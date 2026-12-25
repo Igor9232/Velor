@@ -60,6 +60,9 @@ pub struct Preflight {
     /// Estimated path segments (`vello::Encoding::n_path_segments`) the
     /// region would encode to; `None` if unknown.
     pub segments: Option<u64>,
+    /// Whether a quarter of Vello's fixed buffers is enough for the region
+    /// (`vello::Renderer::set_small_buffers`); `false` if unknown.
+    pub small: bool,
 }
 
 /// The interpreted content of one page: a display list that can be encoded
@@ -98,7 +101,7 @@ pub trait PageContent: Send + Sync + 'static {
     /// dense region *before* encoding it, instead of encoding, finding the
     /// scene too heavy and encoding its halves again.
     fn preflight(&self, region: Rect, transform: Affine) -> Preflight {
-        Preflight { fits: self.fits_single_render(region, transform), segments: None }
+        Preflight { fits: self.fits_single_render(region, transform), segments: None, small: false }
     }
 
     /// Estimated path segments of `encode_region(region, transform)`, laid

@@ -171,7 +171,7 @@ symbols! {
 pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32) {
     let scale = rect.width().min(rect.height()) / 24.;
     let origin = rect.center() - Vec2::splat(12. * scale);
-    let width = (1.78 * scale).max(1.15);
+    let width = (1.6 * scale).max(1.2);
     let stroke = Stroke::new(width, color);
     for line in &icon.symbol().0 {
         if line.len() == 1 {

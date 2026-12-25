@@ -468,9 +468,9 @@ fn issues_ui(ui: &mut egui::Ui, c: &Conformance, max_h: f32) {
 fn issues_list(ui: &mut egui::Ui, c: &Conformance) {
     for i in &c.issues {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(i.rule).monospace().size(11.5).color(TEXT_DIM));
+            ui.label(RichText::new(i.rule).monospace().size(crate::theme::CAPTION).color(TEXT_DIM));
             ui.add(egui::Label::new(RichText::new(&i.message).color(TEXT)).wrap());
-            ui.label(RichText::new(if i.fixable { T::Fixable.get() } else { T::NotFixable.get() }).size(11.5).color(TEXT_DIM));
+            ui.label(RichText::new(if i.fixable { T::Fixable.get() } else { T::NotFixable.get() }).size(crate::theme::CAPTION).color(TEXT_DIM));
         });
     }
 }

@@ -427,7 +427,7 @@ fn field_page(sigs: &Signatures, name: &str) -> Option<(usize, [f64; 4])> {
 // ------------------------------------------------------------------ the tab
 
 fn small(ui: &mut egui::Ui, text: impl Into<String>, color: Color32) {
-    ui.add(egui::Label::new(RichText::new(text.into()).size(11.0).color(color)).wrap());
+    ui.add(egui::Label::new(RichText::new(text.into()).size(crate::theme::CAPTION).color(color)).wrap());
 }
 
 /// One signature (or empty field) as a card.
@@ -446,7 +446,7 @@ fn card(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
 /// The tab's main action: "Sign…" as a filled accent button.
 fn sign_button(ui: &mut egui::Ui) -> egui::Response {
     ui.add(
-        egui::Button::new(RichText::new(T::Sign.get()).font(crate::theme::semibold(12.5)).color(*ON_ACCENT_FILL))
+        egui::Button::new(RichText::new(T::Sign.get()).font(crate::theme::semibold(crate::theme::LABEL)).color(*ON_ACCENT_FILL))
             .fill(*ACCENT_FILL)
             .stroke(Stroke::NONE)
             .corner_radius(CornerRadius::same(RADIUS))
@@ -519,7 +519,7 @@ pub fn panel(ui: &mut egui::Ui, sigs: &Signatures, st_ui: &mut SigUi, vp: &mut V
                 for f in empty {
                     ui.add_space(6.0);
                     card(ui, |ui| {
-                        ui.add(egui::Label::new(RichText::new(T::EmptyField.get()).size(12.0).color(TEXT).strong()).wrap());
+                        ui.add(egui::Label::new(RichText::new(T::EmptyField.get()).size(crate::theme::LABEL).color(TEXT).strong()).wrap());
                         small(ui, &f.name, *TEXT_DIM);
                         let place = match f.page {
                             Some(p) if f.rect.iter().any(|&x| x != 0.0) => T::OnPage.fill(&[&(p + 1)]),
@@ -557,7 +557,7 @@ fn entry(ui: &mut egui::Ui, i: usize, s: &Signature, v: Option<&SignatureValidat
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(15.0), Sense::hover());
         status_icon(ui.painter(), rect, tone.icon());
         let who = s.signer_name().unwrap_or_else(|| st::T::UnknownSigner.get().into());
-        ui.add(egui::Label::new(RichText::new(who).size(12.5).color(TEXT).strong()).wrap());
+        ui.add(egui::Label::new(RichText::new(who).size(crate::theme::LABEL).color(TEXT).strong()).wrap());
     });
     if s.kind == Kind::DocTimeStamp {
         small(ui, T::TimeStamp.get(), *TEXT_DIM);
@@ -636,7 +636,7 @@ fn entry(ui: &mut egui::Ui, i: usize, s: &Signature, v: Option<&SignatureValidat
     for c in &v.checks {
         let (word, color) = result_word(c.result);
         let line = format!("{}: {word}", check_label(c.id));
-        ui.add(egui::Label::new(RichText::new(line).size(11.0).color(color)).wrap()).on_hover_text(&c.detail);
+        ui.add(egui::Label::new(RichText::new(line).size(crate::theme::CAPTION).color(color)).wrap()).on_hover_text(&c.detail);
         if c.result != CheckResult::Passed && c.result != CheckResult::Skipped && !c.detail.is_empty() {
             ui.horizontal_top(|ui| {
                 ui.add_space(12.0);

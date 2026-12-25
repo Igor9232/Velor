@@ -29,5 +29,5 @@ pub mod synthetic;
 mod worker;
 
 pub use engine::{exact_scale, Engine, FrameStats, PrepareProfile};
-pub use gpu::{memory_hints, Gpu, GpuError};
+pub use gpu::{memory_hints, set_shader_cache_dir, EarlyGpu, Gpu, GpuError};
 pub use worker::{PreviewPixels, RasterStats};

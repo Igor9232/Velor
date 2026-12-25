@@ -289,6 +289,8 @@ pub struct App {
     exiting: bool,
     pub exit_code: i32,
     window_opened: Option<Instant>,
+    /// The GPU device begun in `main`, until the window takes it.
+    early_gpu: Option<startup::EarlyStart>,
     timeline: Option<Timeline>,
     /// Duration of the last `get_current_texture` call, ms.
     last_acquire_ms: f64,
@@ -545,7 +547,7 @@ fn file_name(p: &Path) -> String {
 }
 
 impl App {
-    pub fn new(args: Args, proxy: EventLoopProxy<AppEvent>) -> Self {
+    pub fn new(args: Args, proxy: EventLoopProxy<AppEvent>, early_gpu: startup::EarlyStart) -> Self {
         let egui_ctx = egui::Context::default();
         let epoch = Instant::now();
         let screenshot = args.screenshot.clone().map(|out| Screenshot {
@@ -683,6 +685,7 @@ impl App {
             exiting: false,
             exit_code: 0,
             window_opened: None,
+            early_gpu: Some(early_gpu),
             timeline: None,
             last_acquire_ms: 0.0,
             last_present_ms: 0.0,
@@ -759,6 +762,16 @@ impl App {
             (Some((w, h)), None) => attrs.with_inner_size(PhysicalSize::new(w, h)),
             (None, None) => attrs.with_inner_size(LogicalSize::new(1100.0, 860.0)),
         };
+        // An automated run must not get in the way of whoever uses the computer:
+        // its window takes no focus and goes to a second monitor.
+        if self.bench.is_some() || self.args.quit_after.is_some() {
+            attrs = attrs.with_active(false);
+            let primary = event_loop.primary_monitor();
+            if let Some(m) = event_loop.available_monitors().find(|m| Some(m) != primary.as_ref()) {
+                let p = m.position();
+                attrs = attrs.with_position(winit::dpi::PhysicalPosition::new(p.x + 40, p.y + 40));
+            }
+        }
         // The last session's window place (`app/workflow.rs`).
         let attrs = self.workflow_init(event_loop, attrs);
         let window = Arc::new(event_loop.create_window(attrs).map_err(|e| crate::l10n::Text::fill(crate::l10n::common::T::ErrWindow, &[&e]))?);
@@ -769,9 +782,9 @@ impl App {
             window.set_visible(true);
         }
         self.window_opened = Some(Instant::now());
-        let api = startup::choose_api(self.args.backend);
-        startup::starting(api);
-        let (gpu, surface) = Gpu::with_surface(window.clone(), api).map_err(|e| crate::l10n::Text::fill(crate::l10n::common::T::ErrGpu, &[&e]))?;
+        pdfrust_render::memlog::mark("window", None);
+        let (api, early) = self.early_gpu.take().unwrap_or_else(|| startup::begin_gpu(self.args.backend));
+        let (gpu, surface) = Gpu::with_surface_from(early, window.clone(), api).map_err(|e| crate::l10n::Text::fill(crate::l10n::common::T::ErrGpu, &[&e]))?;
         let info = gpu.adapter.get_info();
         startup::gpu_ready(match info.backend {
             wgpu::Backend::Dx12 => wgpu::Backends::DX12,
@@ -824,6 +837,12 @@ impl App {
         // An update check or download that finished: its notice or dialog
         // is egui's, so egui must run again (`AppEvent::Wake` only draws).
         crate::updater_ui::set_wake({
+            let proxy = self.proxy.clone();
+            Arc::new(move || {
+                let _ = proxy.send_event(AppEvent::PageTools);
+            })
+        });
+        crate::ui::covers::set_wake({
             let proxy = self.proxy.clone();
             Arc::new(move || {
                 let _ = proxy.send_event(AppEvent::PageTools);
@@ -893,6 +912,7 @@ impl App {
         );
         pdfrust_render::memlog::mark("surface configured", Some(&gfx.gpu.device));
         self.gfx = Some(gfx);
+        self.tint_caption();
         self.sync_display_icc();
 
         // The document(s) of the command line (several: in tabs).
@@ -2332,10 +2352,15 @@ impl App {
                     }
                 } else if t < half {
                     if now >= zb.next_notch {
-                        let inwards = (zb.notches / 6) % 2 == 0;
+                        // `PDFRUST_BENCH_NOTCH_MS=<ms>`: a fast spin of the
+                        // wheel instead of one notch at a time.
+                        let gap = std::env::var("PDFRUST_BENCH_NOTCH_MS").ok().and_then(|v| v.parse::<f64>().ok());
+                        let inwards = (zb.notches / 6) % 2 == usize::from(gap.is_some()) as u32;
                         self.vp.zoom_by_centre(if inwards { 1.2 } else { 1.0 / 1.2 }, now);
                         zb.notches += 1;
-                        zb.next_notch = now + 0.6;
+                        // (A pause after each spin.)
+                        let pause = gap.is_none() || zb.notches.is_multiple_of(6);
+                        zb.next_notch = now + if pause { 0.6 } else { gap.unwrap_or(0.0) / 1000.0 };
                     }
                 } else {
                     // One octave per second, in for a quarter of the run, out

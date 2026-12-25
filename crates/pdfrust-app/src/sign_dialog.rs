@@ -620,7 +620,7 @@ fn modal_frame(ctx: &egui::Context) -> Frame {
 }
 
 fn title(ui: &mut egui::Ui, text: &str) {
-    ui.add(egui::Label::new(RichText::new(text).font(crate::theme::semibold(16.5)).color(*crate::theme::TEXT_STRONG)).selectable(false));
+    ui.add(egui::Label::new(RichText::new(text).font(crate::theme::semibold(crate::theme::TITLE)).color(*crate::theme::TEXT_STRONG)).selectable(false));
     crate::a11y::dialog_title(ui, text);
 }
 
@@ -629,13 +629,13 @@ fn body(ui: &mut egui::Ui, text: &str, color: Color32) {
 }
 
 fn hint(ui: &mut egui::Ui, text: &str) {
-    ui.add(egui::Label::new(RichText::new(text).size(11.5).color(TEXT_DIM)).wrap());
+    ui.add(egui::Label::new(RichText::new(text).size(crate::theme::CAPTION).color(TEXT_DIM)).wrap());
 }
 
 /// The main button of a step, styled like `toolkit::primary` (a builder,
 /// so that it can be added disabled).
 fn primary(text: &str) -> Button<'static> {
-    Button::new(RichText::new(text.to_owned()).font(crate::theme::semibold(13.0)).color(*crate::theme::ON_ACCENT_FILL))
+    Button::new(RichText::new(text.to_owned()).font(crate::theme::semibold(crate::theme::BODY)).color(*crate::theme::ON_ACCENT_FILL))
         .fill(*crate::theme::ACCENT_FILL)
         .stroke(Stroke::NONE)
         .corner_radius(CornerRadius::same(crate::theme::RADIUS))
@@ -1491,7 +1491,7 @@ impl Signing {
             ui.spacing_mut().item_spacing.y = 6.0;
             title(ui, T::Title.get());
             let n = Step::ALL.len();
-            ui.label(RichText::new(T::StepOf.fill(&[&(w.step.index() + 1), &n, &w.step.name()])).size(11.5).color(TEXT_DIM));
+            ui.label(RichText::new(T::StepOf.fill(&[&(w.step.index() + 1), &n, &w.step.name()])).size(crate::theme::CAPTION).color(TEXT_DIM));
             ui.add_space(6.0);
             crate::toolkit::scroll(ui, ("pdfrust-sign-step", w.step.index()), max_h, |ui| match w.step {
                 Step::Check => step_check(ui, w),
@@ -1600,7 +1600,7 @@ fn step_identity(ui: &mut egui::Ui, w: &mut Wizard, wake: &Wake, pw_id: Id) {
                         if let Some(t) = c.info.not_after {
                             facts.push(T::ValidUntil.fill(&[&crate::signatures::date(t)]));
                         }
-                        ui.add(egui::Label::new(RichText::new(facts.join(" · ")).size(11.5).color(TEXT_DIM)).selectable(false).wrap());
+                        ui.add(egui::Label::new(RichText::new(facts.join(" · ")).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false).wrap());
                         let mut notes = Vec::new();
                         if c.info.qualified {
                             notes.push(T::QualifiedClaim.get().to_owned());
@@ -1612,7 +1612,7 @@ fn step_identity(ui: &mut egui::Ui, w: &mut Wizard, wake: &Wake, pw_id: Id) {
                             notes.push(p.clone());
                         }
                         if !notes.is_empty() {
-                            ui.add(egui::Label::new(RichText::new(notes.join(" · ")).size(11.0).color(TEXT_DIM)).selectable(false).wrap());
+                            ui.add(egui::Label::new(RichText::new(notes.join(" · ")).size(crate::theme::CAPTION).color(TEXT_DIM)).selectable(false).wrap());
                         }
                     })
                     .response;
@@ -1856,7 +1856,7 @@ fn preview(ui: &mut egui::Ui, w: &Wizard, name: &str) {
         let size = (r.height() / total.max(0.1)).min(r.width() / longest).clamp(3.0, 14.0 * scale);
         let mut y = r.center().y - total * size / 2.0;
         for (t, bold, s) in &lines {
-            let font = egui::FontId::proportional(size * s);
+            let font = crate::theme::page_font(size * s);
             let color = if *bold { Color32::BLACK } else { Color32::from_gray(40) };
             p.text(Pos2::new(r.left(), y), egui::Align2::LEFT_TOP, t, font, color);
             y += size * s * 1.2;

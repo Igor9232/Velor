@@ -831,7 +831,9 @@ fn remove_data_dir(d: &Path) {
         let _ = std::fs::remove_dir_all(d);
         return;
     }
-    let _ = std::fs::remove_dir_all(d.join("previews"));
+    for f in ["previews", "shaders"] {
+        let _ = std::fs::remove_dir_all(d.join(f));
+    }
     for f in ["recent.txt", "backend.txt", "starting.txt", "settings.txt"] {
         let _ = std::fs::remove_file(d.join(f));
     }
@@ -1277,7 +1279,7 @@ mod tests {
         let st = status(l);
         assert!(st.program && st.registered && st.installed());
         assert_eq!(st.version.as_deref(), Some(VERSION));
-        for (name, text) in legal::FILES {
+        for (name, text) in legal::files() {
             assert_eq!(std::fs::read_to_string(l.dir.join(name)).unwrap(), text, "{name} next to the program");
         }
     }
@@ -1311,6 +1313,7 @@ mod tests {
         // Data of earlier runs.
         let data = l.data.clone().unwrap();
         std::fs::create_dir_all(data.join("previews")).unwrap();
+        std::fs::create_dir_all(data.join("shaders")).unwrap();
         std::fs::write(data.join("recent.txt"), "0\tC:\\a.pdf\n").unwrap();
 
         assert_eq!(status(&l), Status::default());

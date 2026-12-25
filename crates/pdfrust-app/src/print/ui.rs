@@ -56,9 +56,9 @@ impl Printing {
         let r = egui::Modal::new(Id::unique("pdfrust-print-dialog")).frame(dialog_frame(ctx)).show(ctx, |ui| {
             ui.set_width(crate::toolkit::dialog_width(ctx, 664.0));
             ui.spacing_mut().item_spacing.y = 4.0;
-            ui.add(egui::Label::new(RichText::new(text::T::DialogTitle.get()).font(crate::theme::semibold(16.5)).color(TEXT_STRONG)).selectable(false));
+            ui.add(egui::Label::new(RichText::new(text::T::DialogTitle.get()).font(crate::theme::semibold(crate::theme::TITLE)).color(TEXT_STRONG)).selectable(false));
             crate::a11y::dialog_title(ui, text::T::DialogTitle.get());
-            ui.add(egui::Label::new(RichText::new(text::T::Note.get()).size(12.0).color(TEXT_DIM)).wrap().selectable(false));
+            ui.add(egui::Label::new(RichText::new(text::T::Note.get()).size(crate::theme::LABEL).color(TEXT_DIM)).wrap().selectable(false));
             ui.add_space(6.0);
             self.preview_only = crate::toolkit::preview_form(ui, "print", 380.0, 560.0, self.preview_only, |ui, pane| match pane {
                 crate::toolkit::PreviewPane::Options => self.option_controls(ui),
@@ -208,7 +208,7 @@ impl Printing {
             }
         };
         if !note.is_empty() {
-            ui.add(egui::Label::new(RichText::new(note).size(11.0).color(TEXT_DIM)).wrap().selectable(false));
+            ui.add(egui::Label::new(RichText::new(note).size(crate::theme::CAPTION).color(TEXT_DIM)).wrap().selectable(false));
         }
 
         if ANNOT_MODES {
@@ -242,11 +242,11 @@ impl Printing {
                 );
                 painter.rect_filled(c, 0.0, Color32::from_gray(236));
                 painter.rect_stroke(c, 0.0, Stroke::new(1.0, Color32::from_gray(150)), egui::StrokeKind::Inside);
-                painter.text(c.center(), Align2::CENTER_CENTER, page.to_string(), egui::FontId::proportional(14.0), Color32::from_gray(90));
+                painter.text(c.center(), Align2::CENTER_CENTER, page.to_string(), egui::FontId::proportional(crate::theme::BODY), Color32::from_gray(90));
             }
         }
         if self.preview.working() {
-            painter.text(sheet.center_bottom() - Vec2::new(0.0, 14.0), Align2::CENTER_CENTER, text::T::PreviewWorking.get(), egui::FontId::proportional(12.0), Color32::from_gray(110));
+            painter.text(sheet.center_bottom() - Vec2::new(0.0, 14.0), Align2::CENTER_CENTER, text::T::PreviewWorking.get(), egui::FontId::proportional(crate::theme::LABEL), Color32::from_gray(110));
         }
         let sides = shown.map_or(0, |o| o.sides);
         ui.horizontal(|ui| {
@@ -265,7 +265,7 @@ impl Printing {
                 super::preview::PaperOf::Default => text::T::PreviewDefault.get().to_owned(),
                 super::preview::PaperOf::A4 => text::T::PreviewA4.get().to_owned(),
             };
-            ui.add(egui::Label::new(RichText::new(note).size(11.0).color(TEXT_DIM)).wrap().selectable(false));
+            ui.add(egui::Label::new(RichText::new(note).size(crate::theme::CAPTION).color(TEXT_DIM)).wrap().selectable(false));
         }
     }
 
@@ -369,11 +369,11 @@ impl Printing {
                             let line = if running && cancelling { text::T::Cancelling.get().to_owned() } else { line };
                             ui.add(egui::Label::new(RichText::new(line).color(color)).selectable(false));
                             if let Status::Failed(m) = &status {
-                                ui.add(egui::Label::new(RichText::new(m).size(12.0).color(TEXT_DIM)).wrap());
+                                ui.add(egui::Label::new(RichText::new(m).size(crate::theme::LABEL).color(TEXT_DIM)).wrap());
                             }
                             if let Status::Done { notes, .. } = &status {
                                 for n in notes {
-                                    ui.add(egui::Label::new(RichText::new(n).size(12.0).color(TEXT_DIM)).wrap());
+                                    ui.add(egui::Label::new(RichText::new(n).size(crate::theme::LABEL).color(TEXT_DIM)).wrap());
                                 }
                             }
                             if let Some(f) = fraction {
