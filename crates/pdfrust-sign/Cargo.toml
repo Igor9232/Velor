@@ -14,8 +14,8 @@ hayro-syntax.workspace = true
 sha1 = { version = "0.10", default-features = false, features = ["std", "oid"] }
 sha2 = { version = "0.10", default-features = false, features = ["std", "oid"] }
 rsa = { version = "0.9", default-features = false, features = ["std", "u64_digit"] }
-p256 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
-p384 = { version = "0.13", default-features = false, features = ["ecdsa", "std"] }
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
+p384 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
 # Signing (sigfield.rs): the handwritten-signature image of a visible
 # signature (PNG decoding) and compressed streams; both already in the tree
 # (the workspace's png, the flate2 build pdfrust-annot uses).
