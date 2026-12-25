@@ -33,7 +33,7 @@ Kad Velor ostvari prve 2–3 prodaje, po želji možeš kupiti zasebnu domenu (~
 ## Demo video, pravni tekstovi i e-mail
 
 1. **Demo video (17,5 sekundi)**
-   Gotov video i naslovna slika već su u mapi `site/assets/`. Za novu verziju pokreni `npm ci`, `npm run check` i `npm run render` u mapi `scripts/website-film/`. Naredba `ffmpeg` mora biti dostupna u varijabli `PATH`. Remotion koristi snimke sučelja Velora 0.3.0 iz mape `site/assets/screens/` i separacije boja iz `site/assets/plates/`. Ako mijenjaš trajanje kadrova, uskladi vremena engleskih i hrvatskih titlova u funkciji `prepareFilm` u datoteci `site/site.js`.
+   Gotov video i naslovna slika već su u mapi `site/assets/`. Za novu verziju pokreni `npm ci`, `npm run check` i `npm run render` u mapi `scripts/website-film/`. Naredba `ffmpeg` mora biti dostupna u varijabli `PATH`. Remotion koristi snimke sučelja Velora 0.4.0 iz mape `site/assets/screens/` i separacije boja iz `site/assets/plates/`. Ako mijenjaš trajanje kadrova, uskladi vremena engleskih i hrvatskih titlova u funkciji `prepareFilm` u datoteci `site/site.js`.
 2. **Pravni tekstovi i fontovi:**
    Velor je besplatan (bez naplate na stranici). `site/legal/` sadrži kopije `packaging/LICENSE.txt`, `packaging/LICENCA-hr.txt` i `packaging/THIRD-PARTY-NOTICES.txt`: nakon svake promjene tih datoteka kopiraj ih ponovno. Fontovi su u `site/assets/fonts/` (podskup, WOFF2, OFL), bez zahtjeva prema Googleu.
 3. **E-mail podrške:**

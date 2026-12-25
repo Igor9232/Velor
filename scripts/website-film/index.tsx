@@ -76,13 +76,13 @@ function WindowDemo() {
   const find = move(f, 61, 70);
   const mark = move(f, 111, 121);
   const split = move(f, 186, 200);
-  const magnify = move(f, 104, 139, glide) - move(f, 166, 189, glide);
+  const magnify = move(f, 114, 141, glide) - move(f, 166, 189, glide);
   const select = move(f, 139, 165, glide);
   const point = move(f, 35, 57, glide);
   const towardText = move(f, 65, 103, glide);
   const dragStart = move(f, 113, 137, glide);
-  const pointX = 731 + 404 * point - 1094 * towardText + 319 * dragStart + 377 * select;
-  const pointY = 480 - 450 * point + 201 * towardText + 151 * dragStart;
+  const pointX = 731 + 268 * point - 731 * towardText + 45 * dragStart + 385 * select;
+  const pointY = 480 - 454 * point + 343 * dragStart;
   return <AbsoluteFill style={{perspective: 3000}}>
     <div style={{
       position: 'absolute', width: 1360, height: 718, left: 280, top: 245,
@@ -95,8 +95,8 @@ function WindowDemo() {
         {find > 0 && <Img style={{...frameStyle, opacity: find}} src={staticFile('screens/find.webp')}/>}
         {mark > 0 && <AbsoluteFill style={{opacity: mark}}>
           <Img style={frameStyle} src={staticFile('screens/annotate.webp')}/>
-          <Img src={staticFile('unmarked.webp')} style={{position: 'absolute', top: 367, left: 352,
-            width: 386, height: 28, clipPath: 'inset(0 0 0 ' + (select * 100) + '%)'}}/>
+          <Img src={staticFile('unmarked.webp')} style={{position: 'absolute', top: 355, left: 309,
+            width: 394, height: 24, clipPath: 'inset(0 0 0 ' + (select * 100) + '%)'}}/>
         </AbsoluteFill>}
         {split > 0 && <Img style={{...frameStyle, opacity: split, transform: 'scale(' + (.96 + .04 * split) + ')'}} src={staticFile('screens/arrange.webp')}/>}
         {f > 32 && f < 181 && <AbsoluteFill style={{opacity: move(f, 32, 43) - move(f, 166, 180)}}>
