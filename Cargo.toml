@@ -32,7 +32,7 @@ vello = { version = "0.12", default-features = false, features = ["wgpu"] }
 # `pdfrust-render/src/gpu.rs` drops GL adapters whenever there is another.
 # wgpu itself always turns on `wgpu-core/renderdoc` on native targets (a
 # dynamically loaded capture hook; no feature removes it).
-wgpu = { version = "30.0.2", default-features = false, features = ["std", "parking_lot", "dx12", "vulkan", "wgsl"] }
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "parking_lot", "dx12", "vulkan", "wgsl"] }
 
 # Window + UI (egui 0.37 is on wgpu 30 and winit 0.30, same as vello 0.12)
 winit = "0.30"
