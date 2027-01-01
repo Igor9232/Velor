@@ -17,7 +17,7 @@ pdfrust-edit = { path = "crates/pdfrust-edit" }
 # PDF
 hayro-syntax = "0.9"
 hayro-interpret = "0.9"
-hayro = "0.9"
+hayro = "0.10"
 
 # GPU. Always use the re-exports `vello::wgpu`, `vello::kurbo`, `vello::peniko`
 # (via `pdfrust_core::{wgpu, kurbo, peniko}`) so versions can never diverge.
